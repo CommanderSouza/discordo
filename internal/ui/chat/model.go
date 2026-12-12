@@ -17,6 +17,7 @@ import (
 	"github.com/ayn2op/arikawa/v3/utils/httputil"
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/consts"
+	"github.com/ayn2op/discordo/internal/desktop"
 	clientgateway "github.com/ayn2op/discordo/internal/gateway"
 	"github.com/ayn2op/discordo/internal/http"
 	"github.com/ayn2op/discordo/internal/ui"
@@ -66,6 +67,8 @@ type Model struct {
 	selectedChannel *discord.Channel
 	// windowUnfocused reports whether the terminal window lost focus.
 	windowUnfocused bool
+	desktop         *desktop.Session
+	trayUnread      map[discord.ChannelID]discord.MessageID
 
 	state  *ningen.State
 	events chan gateway.Event
@@ -233,6 +236,16 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		return m, m.guildsTree.SetRailIcon(msg, id, newPooledCompressor)
 	case tview.FocusMsg:
 		m.windowUnfocused = !msg.Focused
+		if msg.Focused {
+			m.readVisibleRoom()
+		}
+		return m, nil
+	case desktop.Event:
+		m.windowUnfocused = msg == desktop.Detached
+		if msg == desktop.Attached {
+			m.readVisibleRoom()
+			return m, m.replayImages()
+		}
 		return m, nil
 	case guildstree.ChannelLoadedMsg:
 		node := m.guildsTree.CurrentNode()
@@ -245,6 +258,7 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		}
 
 		membersCmd := m.setSelectedChannel(&msg.Channel)
+		m.clearTrayUnread(msg.Channel.ID)
 		clear(m.typers)
 
 		if m.cfg.AutoFocus {
@@ -266,7 +280,11 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		return m, m.reloadImages(cell)
 	case tview.TerminalInfoMsg:
 		cell := m.imageCell()
-		m.kitty = m.isKitty(msg.Name)
+		name := msg.Name
+		if m.desktop != nil && name == "" {
+			name = "kitty"
+		}
+		m.kitty = m.isKitty(name)
 		return m, m.reloadImages(cell)
 	case images.RequestedMsg:
 		command := m.loadImages(msg)

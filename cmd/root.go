@@ -4,9 +4,11 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"os"
 
 	"github.com/ayn2op/arikawa/v3/utils/ws"
 	"github.com/ayn2op/discordo/internal/config"
+	"github.com/ayn2op/discordo/internal/desktop"
 	"github.com/ayn2op/discordo/internal/logger"
 	"github.com/ayn2op/discordo/internal/ui/root"
 	"github.com/ayn2op/tview"
@@ -14,6 +16,9 @@ import (
 )
 
 func Run() error {
+	if len(os.Args) > 1 && os.Args[1] == "desktop" {
+		return desktop.Run(os.Args[2:])
+	}
 	configPath := flag.String("config-path", config.DefaultPath(), "path of the configuration file")
 	logPath := flag.String("log-path", logger.DefaultPath(), "path of the log file")
 	logLevel := flag.String("log-level", "info", "log level")
@@ -55,9 +60,32 @@ func Run() error {
 		screen.EnableMouse()
 	}
 	screen.EnablePaste()
-	if cfg.Notifications.WhenUnfocused {
+	managed := desktop.Managed()
+	if cfg.Notifications.WhenUnfocused || managed {
 		screen.EnableFocus()
 	}
 
-	return tview.NewApplication(root.NewModel(cfg), tview.WithScreen(screen)).Run()
+	model := root.NewModel(cfg)
+	if managed {
+		session, err := desktop.Start()
+		if err != nil {
+			screen.Fini()
+			return err
+		}
+		defer session.Close()
+		model.WithDesktop(session, func() {
+			// A new Kitty window has none of the modes sent to the previous
+			// display, even though tcell and the PTY stayed alive.
+			if tty, ok := screen.Tty(); ok {
+				_, _ = tty.Write([]byte("\x1b[?1049h"))
+			}
+			if cfg.Mouse {
+				screen.EnableMouse()
+			}
+			screen.EnablePaste()
+			screen.EnableFocus()
+			screen.Sync()
+		})
+	}
+	return tview.NewApplication(model, tview.WithScreen(screen)).Run()
 }

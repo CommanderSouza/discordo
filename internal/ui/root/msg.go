@@ -35,6 +35,9 @@ func (m *Model) showLogin() tview.Cmd {
 
 func (m *Model) showChat(token string) tview.Cmd {
 	m.screen, m.chat, m.login = screenChat, chat.NewModel(m.cfg, token), login.Model{}
+	if m.desktop != nil {
+		m.chat.WithDesktop(m.desktop, m.desktopAttached)
+	}
 	init := m.chat.Init()
 	if m.resize != nil {
 		init = cmd.Batch{init, m.updateScreen(m.resize)}

@@ -1246,7 +1246,7 @@ Default: `{ foreground = "fuchsia", attributes = "bold" }`
 
 ### theme.guilds_tree.direct_style
 
-Default: `{ foreground = "aqua" }`
+Default: `{ foreground = "silver" }`
 
 ### theme.guilds_tree.active_style
 

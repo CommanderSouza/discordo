@@ -3,6 +3,7 @@ package root
 import (
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/consts"
+	"github.com/ayn2op/discordo/internal/desktop"
 	"github.com/ayn2op/discordo/internal/ui"
 	"github.com/ayn2op/discordo/internal/ui/chat"
 	"github.com/ayn2op/discordo/internal/ui/login"
@@ -45,10 +46,31 @@ type Model struct {
 	resize tview.ResizeMsg
 
 	cfg *config.Config
+
+	desktop         *desktop.Session
+	desktopAttached bool
+	redrawTerminal  func()
 }
 
 func NewModel(cfg *config.Config) Model {
 	return Model{cfg: cfg, helpVisible: cfg.Help.Enabled}
+}
+
+func (m *Model) WithDesktop(session *desktop.Session, redraw func()) {
+	m.desktop, m.redrawTerminal = session, redraw
+}
+
+func (m Model) waitDesktop() tview.Cmd {
+	if m.desktop == nil {
+		return nil
+	}
+	return cmd.Task(func() tview.Msg {
+		event, ok := m.desktop.Wait()
+		if !ok {
+			return nil
+		}
+		return event
+	})
 }
 
 // updateScreen updates the model shown above help with msg.
@@ -120,12 +142,23 @@ func (m Model) Init() tview.Cmd {
 		cmd.SetTitle(consts.Name),
 		initClipboard(),
 		getToken(),
+		m.waitDesktop(),
 	}
 }
 
 // Update returns m changed in response to msg and a command to run, or nil.
 func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	switch msg := msg.(type) {
+	case desktop.Event:
+		if msg == desktop.Quit {
+			return m, m.quit()
+		}
+		m.desktopAttached = msg == desktop.Attached
+		if m.desktopAttached {
+			m.redrawTerminal()
+		}
+		command := m.updateScreen(msg)
+		return m, cmd.Batch{command, m.waitDesktop()}
 	case loginMsg:
 		return m, m.showLogin()
 	case tokenMsg:
@@ -139,6 +172,9 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case chat.StateClosedMsg:
 		return m, cmd.Quit{}
 	case chat.LogoutMsg:
+		if m.desktop != nil {
+			m.desktop.SetUnread(0)
+		}
 		command := cmd.Batch{m.showLogin(), deleteToken()}
 		// Shown after the login, as showing it closes any dialog.
 		if msg.Err != nil {

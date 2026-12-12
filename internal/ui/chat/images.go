@@ -174,6 +174,17 @@ func (m Model) isKitty(name string) bool {
 	return slices.Contains(placeholderTerminals, name)
 }
 
+func (m Model) replayImages() tview.Cmd {
+	if !m.kitty {
+		return nil
+	}
+	commands := cmd.Batch{m.guildsTree.ReplayIcons()}
+	for _, icon := range m.images {
+		commands = append(commands, icon.Transmit())
+	}
+	return commands
+}
+
 // squareCols returns the width in cells of a square image rows tall.
 func squareCols(rows uint, cell image.Point) uint {
 	return rows * uint(cell.Y) / uint(cell.X)

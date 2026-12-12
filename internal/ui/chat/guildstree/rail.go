@@ -33,6 +33,13 @@ const (
 	tileGap   = 1
 )
 
+// Draw each stroke against the edge of the image cell, rather than through
+// the middle of the surrounding cell as ordinary box-drawing glyphs do.
+var iconBorder = tview.BorderSet{
+	Top: "▁", Bottom: "▔", Left: "▕", Right: "▏",
+	TopLeft: " ", TopRight: " ", BottomLeft: " ", BottomRight: " ",
+}
+
 type railEntry struct {
 	node *tree.Node
 	name string
@@ -94,6 +101,16 @@ func (r rail) deleteIcons() tview.Cmd {
 	for _, entry := range r.entries {
 		if entry.icon != nil {
 			tasks = append(tasks, entry.icon.Delete())
+		}
+	}
+	return cmd.Batch(tasks)
+}
+
+func (m Model) ReplayIcons() tview.Cmd {
+	var tasks []tview.Cmd
+	for _, entry := range m.rail.entries {
+		if entry.icon != nil {
+			tasks = append(tasks, entry.icon.Transmit())
 		}
 	}
 	return cmd.Batch(tasks)
@@ -171,26 +188,29 @@ func (m Model) RailView(focused bool) tview.Widget {
 		var content tview.Widget = text.New(railInitials(entry.name)).Style(border.Bold(true))
 		if entry.icon != nil {
 			content = *entry.icon
+		} else if index == 0 {
+			content = text.New("󰍩").Style(border)
 		}
 		outline := box.New(button.New(content).
 			Width(layout.Fill).Height(layout.Fill).
 			OnClick(railSelection(index))).
-			Borders(tview.BordersAll).BorderStyle(border).
+			Borders(tview.BordersAll).BorderStyle(border).BorderSet(iconBorder).
 			Width(layout.Fill).Height(layout.Fixed(tileRows))
 		tiles = append(tiles, outline)
 	}
-	view := viewport.New(column.New(tiles...).Spacing(tileGap), m.rail.scroll).
-		Axes(layout.Axes{Height: true}).
-		Target(func(int) (int, int) { return m.rail.cursor * (tileRows + tileGap), tileRows }).
-		OnChange(func(s *viewport.ScrollState) tview.Msg { return railScroll(*s) })
-	return ui.Box(view, m.cfg, focused).Padding(0, 0, 0, 0).
+	var content tview.Widget = column.New()
+	if len(tiles) > 0 {
+		servers := viewport.New(column.New(tiles[1:]...).Spacing(tileGap), m.rail.scroll).
+			Axes(layout.Axes{Height: true}).
+			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * (tileRows + tileGap), tileRows }).
+			OnChange(func(s *viewport.ScrollState) tview.Msg { return railScroll(*s) })
+		content = column.New(tiles[0], servers).Spacing(tileGap)
+	}
+	return ui.Box(content, m.cfg, focused).Padding(0, 0, 0, 0).
 		Title(ui.Label("Guilds", m.cfg.Theme.Title, focused))
 }
 
 func railInitials(name string) string {
-	if name == "DM" {
-		return name
-	}
 	var initials []rune
 	for _, word := range strings.Fields(name) {
 		for _, character := range word {
@@ -265,12 +285,12 @@ func (m *Model) SetActiveChannel(channel *discord.Channel) {
 	m.activeChannel = id
 	if node := m.channelNodes[previous]; node != nil {
 		if old, err := m.state.Cabinet.Channel(previous); err == nil {
-			setNodeNameStyle(node, m.channelNodeStyle(*old))
+			m.styleChannelNode(node, *old)
 		}
 	}
 	if channel != nil {
 		if node := m.channelNodes[id]; node != nil {
-			setNodeNameStyle(node, m.channelNodeStyle(*channel))
+			m.styleChannelNode(node, *channel)
 		}
 	}
 }

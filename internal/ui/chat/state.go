@@ -23,12 +23,14 @@ func onRequest(req httpdriver.Request) error {
 }
 
 func (m *Model) loadGuildsTree(event *gateway.ReadyEvent) tview.Cmd {
+	m.seedTrayUnread(event)
 	cmd := m.updatePane(paneGuildsTree, event)
 	m.setFocus(paneGuildsTree)
 	return cmd
 }
 
 func (m *Model) addMessageOrNotify(message *gateway.MessageCreateEvent) tview.Cmd {
+	m.trackTrayMessage(&message.Message)
 	command := m.updatePane(paneGuildsTree, message)
 
 	if channel := m.selectedChannel; channel != nil && channel.ID == message.ChannelID {
@@ -43,7 +45,12 @@ func (m *Model) addMessageOrNotify(message *gateway.MessageCreateEvent) tview.Cm
 
 func (m Model) notify(message gateway.MessageCreateEvent) tview.Cmd {
 	return cmd.Task(func() tview.Msg {
-		return m.notification(message)
+		notification := m.notification(message)
+		if notice, ok := notification.(cmd.Notify); ok && m.desktop != nil {
+			sendDesktopNotification(notice)
+			return nil
+		}
+		return notification
 	})
 }
 
@@ -154,6 +161,9 @@ func (m *Model) applyEvent(event gateway.Event) tview.Cmd {
 		}
 
 	case *read.UpdateEvent:
+		if msg := m.trayUnread[event.ChannelID]; msg.IsValid() && event.LastMessageID >= msg {
+			m.clearTrayUnread(event.ChannelID)
+		}
 		return m.updatePane(paneGuildsTree, event)
 	case *gateway.VoiceStateUpdateEvent:
 		return m.updatePane(paneGuildsTree, event)

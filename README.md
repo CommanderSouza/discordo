@@ -18,11 +18,15 @@ From the fork's root, with the Go version in `mise.toml`:
 ```sh
 mkdir -p dist
 PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
-sudo pacman -U dist/discordo-noctalia-0.3.0-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/discordo-noctalia-0.4.0-1-x86_64.pkg.tar.zst
 ```
 
-Open **Discordo** from your launcher or run `discordo` in a terminal. Closing
-the window ends that session.
+Open **Discordo** from your launcher to use a persistent Kitty session. Close
+the window to return to the tray, or click the tray icon to toggle the window.
+The green badge marks unread conversations (unmuted DMs and server notifications).
+Choose **Quit** from the tray menu to disconnect. To start hidden at login,
+put `discordo desktop --background` in your XDG autostart entry.
+Running `discordo` directly in a terminal is still a foreground session.
 
 The left rail opens servers and Direct Messages. The middle pane shows the
 selected server's channels or your DM conversations, and the chat takes the
@@ -127,3 +131,4 @@ Thanks to these open source projects:
 
 - [Discordo](https://github.com/ayn2op/discordo) (GPL-3.0): the terminal client this fork builds on.
 - [Noctalia](https://github.com/noctalia-dev/noctalia) (MIT): desktop palette and Kitty theme.
+- [dtach](https://github.com/crigler/dtach) (GPL-2.0-or-later): keeps the Discord session alive between Kitty windows.

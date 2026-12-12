@@ -92,7 +92,7 @@ func (m *Model) reset() *tree.Node {
 		SetReference(dmNode{}).
 		SetExpandable(true).
 		SetExpanded(false)
-	m.rail = rail{entries: []railEntry{{node: m.dmRootNode, name: "DM"}}}
+	m.rail = rail{entries: []railEntry{{node: m.dmRootNode, name: dmNodeName}}}
 	return m.root.ClearChildren().AddChild(m.dmRootNode)
 }
 
@@ -179,7 +179,7 @@ func (m Model) refreshReadState(event *read.UpdateEvent) {
 	}
 
 	setNodeText(node, m.channelText(*channel))
-	setNodeNameStyle(node, m.channelNodeStyle(*channel))
+	m.styleChannelNode(node, *channel)
 }
 
 func (m Model) refreshGuildNode(guildID discord.GuildID) {
@@ -205,7 +205,7 @@ func (m Model) updateDMNodeStyle(userID discord.UserID) {
 	if node == nil || !ok {
 		return
 	}
-	setNodeNameStyle(node, m.channelNodeStyle(*channel))
+	m.styleChannelNode(node, *channel)
 }
 
 func (m Model) moveDMToFront(channelID discord.ChannelID) {
@@ -253,15 +253,7 @@ func (m Model) channelNodeStyle(channel discord.Channel) tview.Style {
 	}
 	var base tview.Style
 	switch channel.Type {
-	case discord.DirectMessage:
-		base = theme.DirectStyle.Style
-		if len(channel.DMRecipients) == 1 {
-			presence, err := m.state.Cabinet.Presence(discord.NullGuildID, channel.DMRecipients[0].ID)
-			if err == nil && presence.Status != discord.OfflineStatus && presence.Status != discord.InvisibleStatus {
-				base = theme.StatusStyle(presence.Status)
-			}
-		}
-	case discord.GroupDM:
+	case discord.DirectMessage, discord.GroupDM:
 		base = theme.DirectStyle.Style
 	case discord.GuildCategory, discord.GuildForum:
 		base = theme.CategoryStyle.Style
@@ -272,6 +264,21 @@ func (m Model) channelNodeStyle(channel discord.Channel) tview.Style {
 	}
 	unread := unreadStyle(m.state.ChannelIsUnread(channel.ID, ningen.UnreadOpts{IncludeMutedCategories: true}))
 	return tview.MergeStyle(base, unread)
+}
+
+func (m Model) styleChannelNode(node *tree.Node, channel discord.Channel) {
+	style := m.channelNodeStyle(channel)
+	setNodeNameStyle(node, style)
+	if channel.Type != discord.DirectMessage || len(channel.DMRecipients) != 1 {
+		return
+	}
+	spans := node.Spans()[:1]
+	presence, err := m.state.Cabinet.Presence(discord.NullGuildID, channel.DMRecipients[0].ID)
+	if err == nil && presence.Status != discord.OfflineStatus && presence.Status != discord.InvisibleStatus {
+		dot := m.cfg.Theme.GuildsTree.StatusStyle(presence.Status).Background(style.GetBackground())
+		spans = append(spans, text.Span{Text: " •", Style: dot})
+	}
+	node.SetSpans(spans...)
 }
 
 func (m *Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
@@ -300,7 +307,7 @@ func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
 
 	indents := m.cfg.Sidebar.Indents
 	channelNode := tree.NewNode(m.channelText(channel)).SetReference(channel.ID)
-	setNodeNameStyle(channelNode, m.channelNodeStyle(channel))
+	m.styleChannelNode(channelNode, channel)
 	channelNode.SetSelectedTextStyle(m.cfg.Theme.GuildsTree.SelectedStyle.Style)
 	switch channel.Type {
 	case discord.DirectMessage:

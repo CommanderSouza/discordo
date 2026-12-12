@@ -308,7 +308,7 @@ func defaultTheme() ThemeConfig {
 			TreeThemeConfig: tree,
 			ChannelStyle:    Style{plain.Foreground(color.White)},
 			CategoryStyle:   Style{plain.Foreground(color.Fuchsia).Bold(true)},
-			DirectStyle:     Style{plain.Foreground(color.Aqua)},
+			DirectStyle:     Style{plain.Foreground(color.Silver)},
 			ActiveStyle:     Style{plain.Foreground(color.Black).Background(color.Blue).Bold(true)},
 			SelectedStyle:   selectRow,
 			SpeakingStyle:   Style{plain.Foreground(color.Green)},
