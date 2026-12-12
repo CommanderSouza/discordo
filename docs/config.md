@@ -313,13 +313,13 @@ Default: `[0, 0, 1, 1]`
 
 "hidden", "plain", "round", "thick" or "double".
 
-Default: `"round"`
+Default: `"plain"`
 
 ### ui.border.active_set
 
 The set used while the widget is focused.
 
-Default: `"round"`
+Default: `"plain"`
 
 ## ui.guilds_tree
 
@@ -1174,37 +1174,37 @@ Styles of the widgets, each written as
 
 ### theme.title.normal_style
 
-Default: `{ attributes = "dim" }`
+Default: `{ foreground = "white" }`
 
 ### theme.title.active_style
 
 The style used while the widget is focused.
 
-Default: `{ foreground = "green", attributes = "bold" }`
+Default: `{ foreground = "blue", attributes = "bold" }`
 
 ## theme.footer
 
 ### theme.footer.normal_style
 
-Default: `{ attributes = "dim" }`
+Default: `{ foreground = "white" }`
 
 ### theme.footer.active_style
 
 The style used while the widget is focused.
 
-Default: `{ foreground = "green", attributes = "bold" }`
+Default: `{ foreground = "blue", attributes = "bold" }`
 
 ## theme.border
 
 ### theme.border.normal_style
 
-Default: `{ attributes = "dim" }`
+Default: `{ foreground = "white", attributes = "dim" }`
 
 ### theme.border.active_style
 
 The style used while the widget is focused.
 
-Default: `{ foreground = "green", attributes = "bold" }`
+Default: `{ foreground = "blue", attributes = "bold" }`
 
 ## theme.guilds_tree
 
@@ -1316,7 +1316,7 @@ Default: `{}`
 
 ### theme.messages_list.selected_message_style
 
-Default: `{ attributes = "reverse" }`
+Default: `{ foreground = "black", background = "aqua" }`
 
 ### theme.messages_list.embeds
 
@@ -1356,7 +1356,7 @@ Default: `{ foreground = "blue", underline = "solid" }`
 
 ### theme.autocomplete.selected_style
 
-Default: `{ attributes = "reverse" }`
+Default: `{ foreground = "black", background = "aqua" }`
 
 ## theme.dialog
 
@@ -1374,7 +1374,7 @@ Default: `{ attributes = "dim" }`
 
 ### theme.help.short_key_style
 
-Default: `{ attributes = "dim" }`
+Default: `{ foreground = "blue", attributes = "bold" }`
 
 ### theme.help.short_desc_style
 
@@ -1382,7 +1382,7 @@ Default: `{}`
 
 ### theme.help.full_key_style
 
-Default: `{ attributes = "dim" }`
+Default: `{ foreground = "blue", attributes = "bold" }`
 
 ### theme.help.full_desc_style
 

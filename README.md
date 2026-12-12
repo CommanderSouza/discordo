@@ -1,17 +1,34 @@
 # Discordo &middot; [![discord](https://img.shields.io/discord/1297292231299956788?color=5865F2&logo=discord&logoColor=white)](https://discord.com/invite/VzF9UFn2aB) [![license](https://img.shields.io/github/license/ayn2op/discordo?logo=github)](https://github.com/ayn2op/discordo/blob/master/LICENSE)
 
-Discordo is a lightweight, secure, and feature-rich Discord terminal client.
+Discordo is a lightweight Discord terminal client. This fork adds Noctalia colors,
+square borders, and a dedicated Kitty launcher.
 
-![Preview](.github/preview.png)
-![Picker](.github/picker.png)
+![Discordo in Kitty](docs/screenshot.png)
+
+The interface inherits the terminal foreground and background and uses ANSI
+accents, so it follows Noctalia's generated Kitty theme. Custom styles in
+`config.toml` override these defaults. Mouse support is enabled by default.
 
 ## Installation
 
-### Prebuilt binaries
+### Arch Linux (Noctalia fork)
+
+From the fork's root, with the Go version in `mise.toml`:
+
+```sh
+mkdir -p dist
+PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
+sudo pacman -U dist/discordo-noctalia-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Open **Discordo** from your launcher or run `discordo` in a terminal. Closing
+the window ends that session.
+
+### Upstream prebuilt binaries
 
 You can download and install a [prebuilt binary here](https://nightly.link/ayn2op/discordo/workflows/ci/main) for Windows, macOS, or Linux.
 
-### Package managers
+### Upstream package managers
 
 - Arch Linux: `yay -S discordo-git`
 - Gentoo (available on the guru repos as a live ebuild): `emerge net-im/discordo`
@@ -31,7 +48,7 @@ scoop install discordo
 Requires [Go](https://go.dev/dl). Voice support requires a C compiler, and `libpulse` or `libasound` on Linux.
 
 ```sh
-git clone https://github.com/ayn2op/discordo
+git clone https://git.disroot.org/souzaricardo/discordo.git
 cd discordo
 go build .
 ```
@@ -66,11 +83,7 @@ go build .
 
 ### Token (environment variable)
 
-Set the value of the `DISCORDO_TOKEN` environment variable to the authentication token to log in with.
-
-```sh
-DISCORDO_TOKEN="OTI2MDU5NTQxNDE2Nzc5ODA2.Yc2KKA.2iZ-5JxgxG-9Ub8GHzBSn-NJjNg" discordo
-```
+Discordo also accepts a session token through the `DISCORDO_TOKEN` environment variable.
 
 ## Configuration
 
@@ -105,3 +118,10 @@ See the [LICENSE](./LICENSE) file for the full license text.
 
 > [!IMPORTANT]
 > Automated user accounts or "self-bots" are against Discord's Terms of Service. I am not responsible for any loss caused by using "self-bots" or Discordo.
+
+## Credits
+
+Thanks to these open source projects:
+
+- [Discordo](https://github.com/ayn2op/discordo) (GPL-3.0): the terminal client this fork builds on.
+- [Noctalia](https://github.com/noctalia-dev/noctalia) (MIT): desktop palette and Kitty theme.

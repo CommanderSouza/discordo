@@ -1,0 +1,38 @@
+pkgname=discordo-noctalia
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Discord terminal client with Noctalia colors'
+arch=('x86_64')
+url='https://git.disroot.org/souzaricardo/discordo'
+license=('GPL-3.0-only')
+depends=('glibc' 'kitty' 'hicolor-icon-theme' 'libnotify' 'xdg-utils')
+makedepends=('go')
+checkdepends=('desktop-file-utils')
+optdepends=('libpulse: voice audio through PulseAudio or PipeWire'
+            'alsa-lib: voice audio through ALSA'
+            'gnome-keyring: save your login via Secret Service'
+            'wl-clipboard: clipboard integration under Wayland'
+            'zenity: select attachments')
+provides=('discordo')
+conflicts=('discordo' 'discordo-git')
+options=('!lto')
+_app_id=local.discordo.Chat
+
+build() {
+  cd "$startdir/../.."
+  go build -mod=readonly -trimpath -ldflags "-linkmode external -X 'github.com/ayn2op/discordo/cmd.packagedVersion=$pkgver'" -o "$srcdir/discordo" .
+}
+
+check() {
+  cd "$startdir/../.."
+  go test -mod=readonly . ./cmd/... ./internal/... ./pkg/...
+  [[ "$("$srcdir/discordo" -version)" == "$pkgver" ]]
+  desktop-file-validate "assets/$_app_id.desktop"
+}
+
+package() {
+  cd "$startdir/../.."
+  install -Dm755 "$srcdir/discordo" "$pkgdir/usr/bin/discordo"
+  install -Dm644 "assets/$_app_id.desktop" "$pkgdir/usr/share/applications/$_app_id.desktop"
+  install -Dm644 "assets/$_app_id.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_app_id.svg"
+}

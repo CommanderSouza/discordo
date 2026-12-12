@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Discordo
+GenericName=Discord Client
+Comment=Chat on Discord from the terminal
+Exec=env -u TMUX -u TMUX_PANE -u TERM_PROGRAM kitty --app-id local.discordo.Chat --title Discordo --session none -- /usr/bin/discordo
+Icon=local.discordo.Chat
+StartupWMClass=local.discordo.Chat
+Terminal=false
+Categories=Network;Chat;InstantMessaging;
+Keywords=Discord;Chat;Voice;

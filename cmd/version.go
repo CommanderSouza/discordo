@@ -4,7 +4,12 @@ import (
 	"runtime/debug"
 )
 
+var packagedVersion string
+
 func buildVersion() string {
+	if packagedVersion != "" {
+		return packagedVersion
+	}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "unknown"

@@ -256,7 +256,7 @@ type (
 
 func defaultUI() UIConfig {
 	left := TitleUIConfig{AlignmentWrapper{tview.HorizontalAlignmentLeft}}
-	round := BorderSetWrapper{tview.BorderSetRound()}
+	plain := BorderSetWrapper{tview.BorderSetPlain()}
 	attachments := AttachmentsUIConfig{
 		ShowLinks:        true,
 		AllowedMIMETypes: MIMETypes{"image/*", "video/*", "audio/*"},
@@ -272,7 +272,7 @@ func defaultUI() UIConfig {
 		},
 		Title:       left,
 		Footer:      left,
-		Border:      BorderUIConfig{Enabled: true, Padding: [4]int{0, 0, 1, 1}, NormalSet: round, ActiveSet: round},
+		Border:      BorderUIConfig{Enabled: true, Padding: [4]int{0, 0, 1, 1}, NormalSet: plain, ActiveSet: plain},
 		GuildsTree:  GuildsTreeUIConfig{TreeUIConfig{Graphics: true}, true},
 		MembersTree: TreeUIConfig{Graphics: true},
 		ScrollBar: ScrollBarUIConfig{

@@ -279,13 +279,14 @@ func (t TreeThemeConfig) StatusStyle(status discord.Status) tview.Style {
 
 func defaultTheme() ThemeConfig {
 	var (
-		plain  = tcell.StyleDefault
-		dim    = Style{plain.Dim(true)}
-		bold   = plain.Bold(true)
-		italic = plain.Italic(true)
-		blue   = plain.Foreground(color.Blue)
-		focus  = StyleThemeConfig{dim, Style{bold.Foreground(color.Green)}}
-		tree   = TreeThemeConfig{
+		plain     = tcell.StyleDefault
+		dim       = Style{plain.Dim(true)}
+		bold      = plain.Bold(true)
+		italic    = plain.Italic(true)
+		blue      = plain.Foreground(color.Blue)
+		focus     = StyleThemeConfig{Style{plain.Foreground(color.White)}, Style{blue.Bold(true)}}
+		selectRow = Style{plain.Foreground(color.Black).Background(color.Aqua)}
+		tree      = TreeThemeConfig{
 			GraphicsColor: "default",
 			OnlineStyle:   Style{plain.Foreground(color.Green)},
 			IdleStyle:     Style{plain.Foreground(color.Yellow)},
@@ -296,7 +297,7 @@ func defaultTheme() ThemeConfig {
 	return ThemeConfig{
 		Title:  focus,
 		Footer: focus,
-		Border: focus,
+		Border: StyleThemeConfig{Style{focus.NormalStyle.Dim(true)}, focus.ActiveStyle},
 		GuildsTree: GuildsTreeThemeConfig{
 			TreeThemeConfig: tree,
 			SpeakingStyle:   Style{plain.Foreground(color.Green)},
@@ -311,7 +312,7 @@ func defaultTheme() ThemeConfig {
 			AttachmentStyle:      Style{plain.Foreground(color.Yellow)},
 			ReactionStyle:        dim,
 			OwnReactionStyle:     Style{bold},
-			SelectedMessageStyle: Style{plain.Reverse(true)},
+			SelectedMessageStyle: selectRow,
 			Embeds: MessagesListEmbedsThemeConfig{
 				ProviderStyle:    Style{italic.Dim(true)},
 				AuthorStyle:      Style{italic},
@@ -322,8 +323,8 @@ func defaultTheme() ThemeConfig {
 				URLStyle:         Style{blue.Underline(true)},
 			},
 		},
-		Autocomplete: AutocompleteThemeConfig{SelectedStyle: Style{plain.Reverse(true)}},
+		Autocomplete: AutocompleteThemeConfig{SelectedStyle: selectRow},
 		Dialog:       DialogThemeConfig{BackgroundStyle: dim},
-		Help:         HelpThemeConfig{ShortKeyStyle: dim, FullKeyStyle: dim},
+		Help:         HelpThemeConfig{ShortKeyStyle: focus.ActiveStyle, FullKeyStyle: focus.ActiveStyle},
 	}
 }
