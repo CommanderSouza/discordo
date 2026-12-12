@@ -167,7 +167,7 @@ Default: `true`
 Percentage (%) of the available width used by the pane.
 Valid values are 1-99. Invalid values fall back to 20.
 
-Default: `20`
+Default: `24`
 
 ## sidebar.markers
 
@@ -219,7 +219,7 @@ The members tree pane, sized from the width right of the guilds tree.
 
 Whether the pane is visible at start-up. It can still be toggled at runtime with its toggle keybind.
 
-Default: `true`
+Default: `false`
 
 ## members_tree.width_percent
 
@@ -653,6 +653,10 @@ Default: `"ctrl+z"`
 ## keybinds.focus_guilds_tree
 
 Default: `"ctrl+g"`
+
+## keybinds.focus_channels
+
+Default: `"alt+c"`
 
 ## keybinds.focus_members_tree
 
@@ -1174,7 +1178,7 @@ Styles of the widgets, each written as
 
 ### theme.title.normal_style
 
-Default: `{ foreground = "white" }`
+Default: `{ foreground = "fuchsia" }`
 
 ### theme.title.active_style
 
@@ -1232,6 +1236,26 @@ Default: `{ foreground = "red" }`
 
 Default: `{ foreground = "gray" }`
 
+### theme.guilds_tree.channel_style
+
+Default: `{ foreground = "white" }`
+
+### theme.guilds_tree.category_style
+
+Default: `{ foreground = "fuchsia", attributes = "bold" }`
+
+### theme.guilds_tree.direct_style
+
+Default: `{ foreground = "aqua" }`
+
+### theme.guilds_tree.active_style
+
+Default: `{ foreground = "black", background = "blue", attributes = "bold" }`
+
+### theme.guilds_tree.selected_style
+
+Default: `{ foreground = "black", background = "aqua" }`
+
 ### theme.guilds_tree.speaking_style
 
 The style of whoever is speaking in the voice channel joined.
@@ -1278,13 +1302,13 @@ Default: `{ attributes = "dim" }`
 
 ### theme.scroll_bar.thumb_style
 
-Default: `{}`
+Default: `{ foreground = "blue" }`
 
 ## theme.messages_list
 
 ### theme.messages_list.author_style
 
-Default: `{}`
+Default: `{ foreground = "green" }`
 
 ### theme.messages_list.mention_style
 
@@ -1313,6 +1337,10 @@ Default: `{ attributes = "bold" }`
 ### theme.messages_list.message_style
 
 Default: `{}`
+
+### theme.messages_list.date_style
+
+Default: `{ foreground = "fuchsia" }`
 
 ### theme.messages_list.selected_message_style
 

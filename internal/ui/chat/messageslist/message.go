@@ -198,7 +198,7 @@ func (m Model) drawCozy(builder *markdown.Builder, message discord.Message, base
 
 func (m Model) drawAuthor(builder *markdown.Builder, message discord.Message, baseStyle tview.Style) {
 	name := message.Author.DisplayOrUsername()
-	foreground := tcell.ColorDefault
+	style := tview.MergeStyle(baseStyle, m.cfg.Theme.MessagesList.AuthorStyle.Style).Bold(true)
 
 	if member := m.memberForMessage(message); member != nil {
 		if member.Nick != "" {
@@ -210,11 +210,10 @@ func (m Model) drawAuthor(builder *markdown.Builder, message discord.Message, ba
 			return role
 		})
 		if ok {
-			foreground = tcell.NewHexColor(int32(color))
+			style = style.Foreground(tcell.NewHexColor(int32(color)))
 		}
 	}
 
-	style := baseStyle.Foreground(foreground).Bold(true)
 	builder.Write(name, style)
 }
 

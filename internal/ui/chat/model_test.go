@@ -108,6 +108,7 @@ func empty(command tview.Cmd) bool {
 func TestModelCycleFocus(t *testing.T) {
 	m := newTestModel(t)
 	m.setSelectedChannel(&discord.Channel{ID: 1, GuildID: 2, Type: discord.GuildText})
+	m.membersTreeVisible = true
 	m.focused = paneGuildsTree
 
 	// The composer is disabled without permission to send messages, so it is skipped.
@@ -116,8 +117,8 @@ func TestModelCycleFocus(t *testing.T) {
 		step  pane
 		panes []pane
 	}{
-		{"forward", 1, []pane{paneMessagesList, paneMembersTree, paneGuildsTree}},
-		{"backward", -1, []pane{paneMembersTree, paneMessagesList, paneGuildsTree}},
+		{"forward", 1, []pane{paneMessagesList, paneMembersTree, paneGuildRail, paneGuildsTree}},
+		{"backward", -1, []pane{paneGuildRail, paneMembersTree, paneMessagesList, paneGuildsTree}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			m.focused = paneGuildsTree

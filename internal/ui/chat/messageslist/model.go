@@ -344,11 +344,11 @@ const separatorDatePadding = " "
 // separatorView returns the line with the date of message in the middle of it. It is made once, when the separator is added, as the list builds every item each time it is laid out.
 func (m Model) separatorView(message discord.Message) tview.Widget {
 	date := message.Timestamp.Time().In(time.Local).Format(m.cfg.DateSeparator.Format)
-	style := m.cfg.Theme.MessagesList.MessageStyle.Dim(true)
+	style := m.cfg.Theme.MessagesList.DateStyle.Style
 	return box.New(spacer.New()).
 		Borders(tview.BordersTop).
 		BorderSet(tview.BorderSet{Top: m.cfg.DateSeparator.Character}).
-		BorderStyle(style).
+		BorderStyle(style.Dim(true)).
 		// The separator is kept, so its date is laid out once.
 		Title(text.New(separatorDatePadding + date + separatorDatePadding).Style(style).Wrapping(text.WrappingNone).Paragraph(new(text.Paragraph))).
 		Height(layout.Fixed(1))

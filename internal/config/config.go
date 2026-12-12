@@ -220,7 +220,6 @@ type (
 
 // Default returns the default configuration.
 func Default() Config {
-	pane := PaneConfig{Visible: true, WidthPercent: 20}
 	return Config{
 		AutoFocus: true,
 		Mouse:     true,
@@ -239,11 +238,11 @@ func Default() Config {
 		Notifications:   Notifications{Enabled: true, WhenUnfocused: true},
 		TypingIndicator: TypingIndicator{Send: true, Receive: true},
 		Sidebar: SidebarConfig{
-			PaneConfig: pane,
+			PaneConfig: PaneConfig{Visible: true, WidthPercent: 24},
 			Markers:    SidebarMarkersConfig{Expanded: "▾ ", Collapsed: "▸ "},
 			Indents:    SidebarIndentsConfig{Guild: 2, Category: 1, Channel: 2, Forum: 2, GroupDM: 1, DM: 2},
 		},
-		MembersTree: pane,
+		MembersTree: PaneConfig{WidthPercent: 20},
 		Composer:    ComposerConfig{MaxHeight: 10},
 
 		UI:    defaultUI(),

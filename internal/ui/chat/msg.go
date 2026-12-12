@@ -70,6 +70,7 @@ type (
 
 func (m *Model) setSelectedChannel(channel *discord.Channel) tview.Cmd {
 	m.selectedChannel = channel
+	m.guildsTree.SetActiveChannel(channel)
 	m.composer.SetChannel(channel)
 	cmd := m.membersTree.SetChannel(channel)
 	if !m.canFocus(m.focused) {

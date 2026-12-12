@@ -67,7 +67,7 @@ func (m Model) volumeKeybinds() []keybind.Keybind {
 
 func (m Model) ShortHelp() []keybind.Keybind {
 	cfg := m.cfg.Keybinds.GuildsTree
-	shortHelp := append(uitree.SelectHelp(m.root, m.current, cfg.TreeKeybinds), m.selectCurrentKeybind())
+	shortHelp := append(uitree.SelectHelp(m.channelRoot(), m.current, cfg.TreeKeybinds), m.selectCurrentKeybind())
 	shortHelp = append(shortHelp, m.toggleVoiceKeybinds()...)
 	shortHelp = append(shortHelp, m.volumeKeybinds()...)
 	if m.canCollapseParent(m.current) {
@@ -105,9 +105,11 @@ func (m Model) collapseKeybinds() []keybind.Keybind {
 }
 
 func (m Model) canCollapseParent(node *tree.Node) bool {
-	return node != nil && len(m.root.PathTo(node)) >= 3
+	return node != nil && len(m.channelRoot().PathTo(node)) >= 3
 }
 
 func (m Model) canCollapseAll() bool {
-	return slices.ContainsFunc(m.root.Children(), (*tree.Node).Expanded)
+	return slices.ContainsFunc(m.channelRoot().Children(), func(node *tree.Node) bool {
+		return len(node.Children()) > 0 && node.Expanded()
+	})
 }

@@ -122,6 +122,8 @@ func (m *Model) applyEvent(event gateway.Event) tview.Cmd {
 
 	case *gateway.MessageCreateEvent:
 		return m.addMessageOrNotify(event)
+	case *gateway.ChannelCreateEvent:
+		return m.updatePane(paneGuildsTree, event)
 	case *gateway.MessageUpdateEvent:
 		return m.messagesList.UpdateMessage(event.Message)
 	case *gateway.PresenceUpdateEvent:

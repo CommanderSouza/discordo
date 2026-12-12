@@ -18,11 +18,18 @@ From the fork's root, with the Go version in `mise.toml`:
 ```sh
 mkdir -p dist
 PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
-sudo pacman -U dist/discordo-noctalia-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/discordo-noctalia-0.3.0-1-x86_64.pkg.tar.zst
 ```
 
 Open **Discordo** from your launcher or run `discordo` in a terminal. Closing
 the window ends that session.
+
+The left rail opens servers and Direct Messages. The middle pane shows the
+selected server's channels or your DM conversations, and the chat takes the
+remaining width. Server icons fall back to initials when unavailable.
+Click a tile or use `Ctrl+G`, arrows, and `Enter` to switch server or DM view.
+`Alt+C` focuses Channels, `Ctrl+K` finds a channel or DM, and `Alt+M` toggles
+the optional members pane. `Alt+G` hides or shows the sidebar.
 
 ### Upstream prebuilt binaries
 

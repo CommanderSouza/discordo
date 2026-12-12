@@ -42,6 +42,7 @@ func (m *Model) navigate(channelID discord.ChannelID) tview.Cmd {
 		slog.Error("failed to locate channel in tree", "channel_id", channelID)
 		return nil
 	}
+	m.showNodeWorkspace(node)
 	m.expandPathToNode(node)
 	m.setCurrentNode(node)
 	if channel.Type == discord.GuildCategory {
@@ -115,9 +116,8 @@ func (m Model) expandForum(node *tree.Node, forum discord.Channel) {
 }
 
 func (m Model) expandPrivateChannels(node *tree.Node) {
-	channels, err := m.state.PrivateChannels()
+	channels, err := m.state.Cabinet.PrivateChannels()
 	if err != nil {
-		slog.Error("failed to get private channels", "err", err)
 		return
 	}
 

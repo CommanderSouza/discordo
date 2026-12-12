@@ -68,7 +68,7 @@ func (k Keybinds) Global() []keybind.Keybind {
 		k.ToggleGuildsTree.Keybind, k.ToggleMembersTree.Keybind, k.ToggleChannelsPicker.Keybind,
 		k.ToggleMute.Keybind, k.ToggleDeafen.Keybind, k.LeaveVoice.Keybind,
 		k.ToggleHelp.Keybind, k.ToggleFullHelp.Keybind, k.Suspend.Keybind,
-		k.FocusGuildsTree.Keybind, k.FocusMembersTree.Keybind, k.FocusMessagesList.Keybind, k.FocusComposer.Keybind,
+		k.FocusGuildsTree.Keybind, k.FocusChannels.Keybind, k.FocusMembersTree.Keybind, k.FocusMessagesList.Keybind, k.FocusComposer.Keybind,
 		k.FocusPrevious.Keybind, k.FocusNext.Keybind,
 		k.Logout.Keybind, k.Quit.Keybind,
 	}
@@ -238,6 +238,7 @@ type Keybinds struct {
 	Suspend        Keybind `toml:"suspend"`
 
 	FocusGuildsTree   Keybind `toml:"focus_guilds_tree"`
+	FocusChannels     Keybind `toml:"focus_channels"`
 	FocusMembersTree  Keybind `toml:"focus_members_tree"`
 	FocusMessagesList Keybind `toml:"focus_messages_list"`
 	FocusComposer     Keybind `toml:"focus_composer"`
@@ -298,7 +299,7 @@ func defaultKeybinds() Keybinds {
 		MoveToParentNode:   key("parent", "p"),
 	}
 	return Keybinds{
-		ToggleGuildsTree:     key("toggle guilds", "alt+g"),
+		ToggleGuildsTree:     key("toggle sidebar", "alt+g"),
 		ToggleMembersTree:    key("toggle members", "alt+m"),
 		ToggleChannelsPicker: key("channels picker", "ctrl+k"),
 		ToggleMute:           key("toggle mute", "alt+v"),
@@ -308,7 +309,8 @@ func defaultKeybinds() Keybinds {
 		ToggleFullHelp:       key("full help", "ctrl+."),
 		Suspend:              key("suspend", "ctrl+z"),
 
-		FocusGuildsTree:   key("guilds", "ctrl+g"),
+		FocusGuildsTree:   key("servers", "ctrl+g"),
+		FocusChannels:     key("channels", "alt+c"),
 		FocusMembersTree:  key("members", "ctrl+y"),
 		FocusMessagesList: key("messages", "ctrl+t"),
 		FocusComposer:     key("composer", "ctrl+i"),

@@ -224,6 +224,13 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		return m, cmd.Batch{m.applyEvent(msg), listen(m.events)}
 	case guildstree.VoiceMsg:
 		return m, m.updatePane(paneGuildsTree, msg)
+	case guildstree.IconLoadedMsg:
+		var id int
+		if m.kitty {
+			m.kittyImages++
+			id = m.kittyImages%maxKittyImages + 1
+		}
+		return m, m.guildsTree.SetRailIcon(msg, id, newPooledCompressor)
 	case tview.FocusMsg:
 		m.windowUnfocused = !msg.Focused
 		return m, nil
@@ -332,6 +339,9 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		keybinds := m.cfg.Keybinds
 		switch {
 		case keybind.Matches(msg, keybinds.FocusGuildsTree.Keybind):
+			m.setFocus(paneGuildRail)
+			return m, nil
+		case keybind.Matches(msg, keybinds.FocusChannels.Keybind):
 			m.setFocus(paneGuildsTree)
 			return m, nil
 		case keybind.Matches(msg, keybinds.FocusMembersTree.Keybind):
@@ -352,7 +362,10 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 			return m, nil
 
 		case keybind.Matches(msg, keybinds.ToggleGuildsTree.Keybind):
-			m.toggle(&m.guildsTreeVisible, paneGuildsTree)
+			m.toggle(&m.guildsTreeVisible, paneGuildRail)
+			if !m.canFocus(m.focused) {
+				m.setFocus(paneMessagesList)
+			}
 			return m, nil
 		case keybind.Matches(msg, keybinds.ToggleMembersTree.Keybind):
 			m.toggle(&m.membersTreeVisible, paneMembersTree)
@@ -405,6 +418,10 @@ func (m *Model) route(msg tview.Msg) tview.Cmd {
 func (m *Model) updatePane(target pane, msg tview.Msg) tview.Cmd {
 	var cmd tview.Cmd
 	switch target {
+	case paneGuildRail:
+		if m.guildsTree.UpdateRail(msg) {
+			m.setFocus(paneGuildsTree)
+		}
 	case paneGuildsTree:
 		m.guildsTree, cmd = m.guildsTree.Update(msg)
 	case paneMessagesList:
@@ -453,7 +470,8 @@ func (p paneWidget) Handle(msg tview.Msg, area tview.Rectangle) tview.Msg {
 type pane int
 
 const (
-	paneGuildsTree pane = iota
+	paneGuildRail pane = iota
+	paneGuildsTree
 	paneMessagesList
 	paneComposer
 	paneMembersTree
@@ -464,6 +482,8 @@ const (
 func (m Model) paneView(target pane) tview.Widget {
 	var child tview.Widget
 	switch target {
+	case paneGuildRail:
+		child = m.guildsTree.RailView(m.paneFocused(target))
 	case paneGuildsTree:
 		child = m.guildsTree.View()
 	case paneMessagesList:
@@ -491,7 +511,7 @@ func (m *Model) setFocus(target pane) {
 // canFocus reports whether target is shown and can take the focus.
 func (m Model) canFocus(target pane) bool {
 	switch target {
-	case paneGuildsTree:
+	case paneGuildRail, paneGuildsTree:
 		return m.guildsTreeVisible
 	case paneComposer:
 		return !m.composer.Disabled()
@@ -584,6 +604,7 @@ func (m Model) View() tview.Widget {
 	if m.guildsTreeVisible {
 		width := m.cfg.Sidebar.WidthPercent
 		main = row.New(
+			column.New(m.paneView(paneGuildRail)).Width(layout.Fixed(guildstree.RailWidth)),
 			column.New(m.paneView(paneGuildsTree)).Width(layout.FillPortion(width)),
 			column.New(main).Width(layout.FillPortion(100-width)),
 		)

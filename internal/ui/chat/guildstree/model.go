@@ -35,9 +35,12 @@ const (
 )
 
 type Model struct {
-	root        *tree.Node
-	current     *tree.Node
-	scrollState viewport.ScrollState
+	root          *tree.Node
+	current       *tree.Node
+	scrollState   viewport.ScrollState
+	channelsRoot  *tree.Node
+	activeChannel discord.ChannelID
+	rail          rail
 
 	cfg          *config.Config
 	state        *ningen.State
@@ -72,6 +75,13 @@ func (m Model) CurrentNode() *tree.Node {
 // SetFocused sets whether the tree takes keys.
 func (m *Model) SetFocused(focused bool) {
 	m.focused = focused
+	if m.current != nil {
+		style := tcell.StyleDefault
+		if focused {
+			style = m.cfg.Theme.GuildsTree.SelectedStyle.Style
+		}
+		m.current.SetSelectedTextStyle(style)
+	}
 }
 
 func (m *Model) reset() *tree.Node {
@@ -82,13 +92,22 @@ func (m *Model) reset() *tree.Node {
 		SetReference(dmNode{}).
 		SetExpandable(true).
 		SetExpanded(false)
+	m.rail = rail{entries: []railEntry{{node: m.dmRootNode, name: "DM"}}}
 	return m.root.ClearChildren().AddChild(m.dmRootNode)
 }
 
 func (m *Model) rebuild(event *gateway.ReadyEvent) {
+	var previous any
+	if m.channelsRoot != nil {
+		previous = m.channelsRoot.Reference()
+	}
 	root := m.reset()
+	settings := event.UserSettings
+	if settings == nil {
+		settings = &gateway.UserSettings{}
+	}
 	guildsInFolders := make(map[discord.GuildID]bool)
-	for _, folder := range event.UserSettings.GuildFolders {
+	for _, folder := range settings.GuildFolders {
 		for _, guildID := range folder.GuildIDs {
 			guildsInFolders[guildID] = true
 		}
@@ -99,7 +118,7 @@ func (m *Model) rebuild(event *gateway.ReadyEvent) {
 		guildsByID[event.Guilds[index].ID] = &event.Guilds[index]
 	}
 
-	positions := event.UserSettings.GuildPositions
+	positions := settings.GuildPositions
 	if len(positions) == 0 {
 		positions = make([]discord.GuildID, 0, len(event.Guilds))
 		for _, guild := range event.Guilds {
@@ -113,7 +132,7 @@ func (m *Model) rebuild(event *gateway.ReadyEvent) {
 		}
 	}
 
-	for _, folder := range event.UserSettings.GuildFolders {
+	for _, folder := range settings.GuildFolders {
 		// A guild in a folder of its own is shown as if it were in none.
 		if folder.ID != 0 || len(folder.GuildIDs) != 1 {
 			m.createFolderNode(folder, guildsByID)
@@ -125,7 +144,20 @@ func (m *Model) rebuild(event *gateway.ReadyEvent) {
 		}
 	}
 
-	m.setCurrentNode(root)
+	for _, guild := range event.Guilds {
+		if m.guildNodes[guild.ID] == nil {
+			m.createGuildNode(root, guild.Guild)
+		}
+	}
+	m.channelsRoot = nil
+	var target *tree.Node
+	if previous != nil {
+		target = m.findNodeByRef(previous)
+	}
+	if target == nil {
+		target = m.dmRootNode
+	}
+	m.showChannels(target)
 }
 
 func (m Model) refreshReadState(event *read.UpdateEvent) {
@@ -142,7 +174,7 @@ func (m Model) refreshReadState(event *read.UpdateEvent) {
 	channel, err := m.state.Cabinet.Channel(event.ChannelID)
 	if err != nil {
 		indication := m.state.ChannelIsUnread(event.ChannelID, ningen.UnreadOpts{IncludeMutedCategories: true})
-		setNodeNameStyle(node, unreadStyle(indication))
+		setNodeNameStyle(node, tview.MergeStyle(m.cfg.Theme.GuildsTree.ChannelStyle.Style, unreadStyle(indication)))
 		return
 	}
 
@@ -189,7 +221,7 @@ func (m Model) moveDMToFront(channelID discord.ChannelID) {
 	}
 }
 
-func (m Model) createFolderNode(folder gateway.GuildFolder, guildsByID map[discord.GuildID]*gateway.GuildCreateEvent) {
+func (m *Model) createFolderNode(folder gateway.GuildFolder, guildsByID map[discord.GuildID]*gateway.GuildCreateEvent) {
 	name := "Folder"
 	if folder.Name != "" {
 		name = folder.Name
@@ -215,21 +247,37 @@ func (m Model) guildNodeStyle(guildID discord.GuildID) tview.Style {
 }
 
 func (m Model) channelNodeStyle(channel discord.Channel) tview.Style {
+	theme := m.cfg.Theme.GuildsTree
+	if channel.ID == m.activeChannel {
+		return theme.ActiveStyle.Style
+	}
+	var base tview.Style
+	switch channel.Type {
+	case discord.DirectMessage:
+		base = theme.DirectStyle.Style
+		if len(channel.DMRecipients) == 1 {
+			presence, err := m.state.Cabinet.Presence(discord.NullGuildID, channel.DMRecipients[0].ID)
+			if err == nil && presence.Status != discord.OfflineStatus && presence.Status != discord.InvisibleStatus {
+				base = theme.StatusStyle(presence.Status)
+			}
+		}
+	case discord.GroupDM:
+		base = theme.DirectStyle.Style
+	case discord.GuildCategory, discord.GuildForum:
+		base = theme.CategoryStyle.Style
+	case discord.GuildVoice, discord.GuildStageVoice:
+		base = theme.OnlineStyle.Style
+	default:
+		base = theme.ChannelStyle.Style
+	}
 	unread := unreadStyle(m.state.ChannelIsUnread(channel.ID, ningen.UnreadOpts{IncludeMutedCategories: true}))
-	if channel.Type != discord.DirectMessage || len(channel.DMRecipients) != 1 {
-		return unread
-	}
-
-	recipient := channel.DMRecipients[0]
-	presence, err := m.state.Cabinet.Presence(discord.NullGuildID, recipient.ID)
-	if err != nil {
-		return tview.MergeStyle(m.cfg.Theme.GuildsTree.StatusStyle(discord.OfflineStatus), unread)
-	}
-
-	return tview.MergeStyle(m.cfg.Theme.GuildsTree.StatusStyle(presence.Status), unread)
+	return tview.MergeStyle(base, unread)
 }
 
-func (m Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
+func (m *Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
+	if m.guildNodes[guild.ID] != nil {
+		return
+	}
 	guildNode := tree.NewNode(m.guildText(guild)).
 		SetReference(guild.ID).
 		SetExpandable(true).
@@ -238,9 +286,13 @@ func (m Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
 	setNodeNameStyle(guildNode, m.guildNodeStyle(guild.ID))
 	parent.AddChild(guildNode)
 	m.guildNodes[guild.ID] = guildNode
+	m.rail.entries = append(m.rail.entries, railEntry{node: guildNode, name: guild.Name, url: guild.IconURLWithType(discord.PNGImage)})
 }
 
 func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
+	if m.channelNodes[channel.ID] != nil {
+		return
+	}
 	needsViewPermission := !slices.Contains([]discord.ChannelType{discord.DirectMessage, discord.GroupDM, discord.GuildCategory}, channel.Type)
 	if needsViewPermission && !m.state.HasPermissions(channel.ID, discord.PermissionViewChannel) {
 		return
@@ -249,6 +301,7 @@ func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
 	indents := m.cfg.Sidebar.Indents
 	channelNode := tree.NewNode(m.channelText(channel)).SetReference(channel.ID)
 	setNodeNameStyle(channelNode, m.channelNodeStyle(channel))
+	channelNode.SetSelectedTextStyle(m.cfg.Theme.GuildsTree.SelectedStyle.Style)
 	switch channel.Type {
 	case discord.DirectMessage:
 		channelNode.SetIndent(indents.DM)
@@ -295,7 +348,8 @@ func (m *Model) setVoiceMembers(node *tree.Node, channel discord.Channel, states
 	node.ClearChildren()
 	for _, state := range states {
 		if state.ChannelID == channel.ID {
-			node.AddChild(tree.NewNode(m.voiceMemberText(channel.GuildID, state)).SetReference(state.UserID))
+			node.AddChild(tree.NewNode(m.voiceMemberText(channel.GuildID, state)).
+				SetReference(state.UserID).SetSelectedTextStyle(m.cfg.Theme.GuildsTree.SelectedStyle.Style))
 		}
 	}
 
@@ -590,7 +644,7 @@ func isThread(channelType discord.ChannelType) bool {
 }
 
 func (m *Model) collapseParentNode(node *tree.Node) {
-	path := m.root.PathTo(node)
+	path := m.channelRoot().PathTo(node)
 	if len(path) < 3 {
 		return
 	}
@@ -620,6 +674,10 @@ func (m *Model) selectAdjacentUnread(previous bool) {
 		}
 	}
 
+	m.showNodeWorkspace(node)
+	if node == m.channelsRoot {
+		return
+	}
 	m.expandPathToNode(node)
 	m.setCurrentNode(node)
 }
@@ -706,6 +764,18 @@ func (m Model) findNodeByChannelID(channelID discord.ChannelID) *tree.Node {
 		m.selectNode(parent)
 	}
 
+	if m.channelNodes[channelID] == nil {
+		if !channel.GuildID.IsValid() && m.dmRootNode != nil {
+			m.createChannelNode(m.dmRootNode, *channel)
+		} else if isThread(channel.Type) {
+			if parent := m.channelNodes[channel.ParentID]; parent != nil {
+				if forum, err := m.state.Cabinet.Channel(channel.ParentID); err == nil && forum.Type == discord.GuildForum {
+					m.expandForum(parent, *forum)
+				}
+			}
+		}
+	}
+
 	return m.findNodeByRef(channelID)
 }
 
@@ -721,8 +791,6 @@ func (m Model) expandPathToNode(node *tree.Node) {
 func unreadStyle(indication ningen.UnreadIndication) tview.Style {
 	var style tview.Style
 	switch indication {
-	case ningen.ChannelRead:
-		style = style.Dim(true)
 	case ningen.ChannelMentioned:
 		style = style.Underline(true)
 		fallthrough
@@ -746,11 +814,23 @@ func (m Model) Init() tview.Cmd {
 func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	switch msg := msg.(type) {
 	case *gateway.ReadyEvent:
+		deleteIcons := m.rail.deleteIcons()
 		m.rebuild(msg)
-		return m, nil
+		return m, cmd.Batch{deleteIcons, m.rail.loadIcons()}
 	case *gateway.MessageCreateEvent:
 		if !msg.GuildID.IsValid() {
+			if m.dmRootNode != nil && m.channelNodes[msg.ChannelID] == nil {
+				if channel, err := m.state.Cabinet.Channel(msg.ChannelID); err == nil {
+					m.createChannelNode(m.dmRootNode, *channel)
+				}
+			}
 			m.moveDMToFront(msg.ChannelID)
+		}
+		return m, nil
+	case *gateway.ChannelCreateEvent:
+		if m.dmRootNode != nil && (msg.Type == discord.DirectMessage || msg.Type == discord.GroupDM) {
+			m.createChannelNode(m.dmRootNode, msg.Channel)
+			m.moveDMToFront(msg.ID)
 		}
 		return m, nil
 	case *gateway.PresenceUpdateEvent:
@@ -785,9 +865,10 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		keybinds := m.cfg.Keybinds.GuildsTree
 		switch {
 		case keybind.Matches(msg, keybinds.CollapseAll.Keybind):
-			for _, node := range m.root.Children() {
+			for _, node := range m.channelRoot().Children() {
 				node.CollapseAll()
 			}
+			m.setCurrentNode(firstChannel(m.channelRoot()))
 
 			return m, nil
 		case keybind.Matches(msg, keybinds.CollapseParentNode.Keybind):
@@ -826,12 +907,16 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	return m, nil
 }
 
-// View shows the tree in a box titled Guilds.
+// View shows channels for the workspace selected on the rail.
 func (m Model) View() tview.Widget {
 	onChange := func(current *tree.Node) tview.Msg { return currentMsg{current} }
 	onSelect := func(n *tree.Node) tview.Msg { return selectedMsg{node: n} }
+	title := "Channels"
+	if m.channelsRoot != nil {
+		title = m.channelsRoot.Spans()[0].Text
+	}
 	return uitree.New(
-		m.root,
+		m.channelRoot(),
 		m.current,
 		m.scrollState,
 		m.cfg,
@@ -842,6 +927,6 @@ func (m Model) View() tview.Widget {
 		onChange,
 		onSelect,
 	).
-		Title(ui.Label("Guilds", m.cfg.Theme.Title, m.focused)).
+		Title(ui.Label(title, m.cfg.Theme.Title, m.focused)).
 		Footer(ui.Label(m.voiceFooter(), m.cfg.Theme.Footer, m.focused))
 }

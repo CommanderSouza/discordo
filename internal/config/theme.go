@@ -198,6 +198,7 @@ type (
 		OwnReactionStyle Style `toml:"own_reaction_style"`
 
 		MessageStyle         Style `toml:"message_style"`
+		DateStyle            Style `toml:"date_style"`
 		SelectedMessageStyle Style `toml:"selected_message_style"`
 
 		Embeds MessagesListEmbedsThemeConfig `toml:"embeds"`
@@ -247,6 +248,11 @@ type (
 
 type GuildsTreeThemeConfig struct {
 	TreeThemeConfig
+	ChannelStyle  Style `toml:"channel_style"`
+	CategoryStyle Style `toml:"category_style"`
+	DirectStyle   Style `toml:"direct_style"`
+	ActiveStyle   Style `toml:"active_style"`
+	SelectedStyle Style `toml:"selected_style"`
 	// The style of whoever is speaking in the voice channel joined.
 	SpeakingStyle Style `toml:"speaking_style"`
 	// The style of how full a voice channel that has a user limit is.
@@ -295,17 +301,24 @@ func defaultTheme() ThemeConfig {
 		}
 	)
 	return ThemeConfig{
-		Title:  focus,
+		Title:  StyleThemeConfig{Style{plain.Foreground(color.Fuchsia)}, focus.ActiveStyle},
 		Footer: focus,
 		Border: StyleThemeConfig{Style{focus.NormalStyle.Dim(true)}, focus.ActiveStyle},
 		GuildsTree: GuildsTreeThemeConfig{
 			TreeThemeConfig: tree,
+			ChannelStyle:    Style{plain.Foreground(color.White)},
+			CategoryStyle:   Style{plain.Foreground(color.Fuchsia).Bold(true)},
+			DirectStyle:     Style{plain.Foreground(color.Aqua)},
+			ActiveStyle:     Style{plain.Foreground(color.Black).Background(color.Blue).Bold(true)},
+			SelectedStyle:   selectRow,
 			SpeakingStyle:   Style{plain.Foreground(color.Green)},
 			VoiceLimitStyle: Style{plain.Foreground(color.DodgerBlue)},
 		},
 		MembersTree: tree,
-		ScrollBar:   ScrollBarThemeConfig{TrackStyle: dim},
+		ScrollBar:   ScrollBarThemeConfig{TrackStyle: dim, ThumbStyle: Style{blue}},
 		MessagesList: MessagesListThemeConfig{
+			AuthorStyle:          Style{plain.Foreground(color.Green)},
+			DateStyle:            Style{plain.Foreground(color.Fuchsia)},
 			MentionStyle:         Style{blue.Bold(true)},
 			EmojiStyle:           Style{plain.Foreground(color.Green)},
 			URLStyle:             Style{blue},

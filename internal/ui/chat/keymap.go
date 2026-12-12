@@ -9,6 +9,10 @@ var _ help.KeyMap = Model{}
 
 func (m Model) ShortHelp() []keybind.Keybind {
 	short := make([]keybind.Keybind, 0, 16)
+	if m.focused == paneGuildRail && m.overlay == overlayNone {
+		keys := m.cfg.Keybinds.GuildsTree
+		short = append(short, keys.SelectUp.Keybind, keys.SelectDown.Keybind, keys.SelectCurrent.Keybind)
+	}
 	if active := m.activeKeyMap(); active != nil {
 		short = append(short, active.ShortHelp()...)
 	}
@@ -18,6 +22,12 @@ func (m Model) ShortHelp() []keybind.Keybind {
 
 func (m Model) FullHelp() [][]keybind.Keybind {
 	full := make([][]keybind.Keybind, 0, 8)
+	if m.focused == paneGuildRail && m.overlay == overlayNone {
+		keys := m.cfg.Keybinds.GuildsTree
+		full = append(full, []keybind.Keybind{
+			keys.SelectUp.Keybind, keys.SelectDown.Keybind, keys.SelectTop.Keybind, keys.SelectBottom.Keybind, keys.SelectCurrent.Keybind,
+		})
+	}
 	if active := m.activeKeyMap(); active != nil {
 		full = append(full, active.FullHelp()...)
 	}
@@ -67,8 +77,11 @@ func (m Model) focusHelp() []keybind.Keybind {
 	focused := m.focused
 	focusKeybinds := make([]keybind.Keybind, 0, 4)
 
-	if focused != paneGuildsTree {
+	if m.guildsTreeVisible && focused != paneGuildRail {
 		focusKeybinds = append(focusKeybinds, keybinds.FocusGuildsTree.Keybind)
+	}
+	if m.guildsTreeVisible && focused != paneGuildsTree {
+		focusKeybinds = append(focusKeybinds, keybinds.FocusChannels.Keybind)
 	}
 	if focused != paneMessagesList {
 		focusKeybinds = append(focusKeybinds, keybinds.FocusMessagesList.Keybind)
