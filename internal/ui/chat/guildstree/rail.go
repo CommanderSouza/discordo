@@ -185,18 +185,19 @@ func (m Model) RailView(focused bool) tview.Widget {
 			border = border.Foreground(color.Aqua)
 		}
 		var content tview.Widget = text.New(railInitials(entry.name)).Style(border.Bold(true))
+		frame, width, height := iconBorder, layout.Fill, layout.Fixed(tileRows)
 		if entry.icon != nil {
 			content = *entry.icon
 		} else if index == 0 {
-			// The two half-block rows straddle the tile's vertical center.
-			content = text.New(" ▄▄ \n ▀▛ ").
-				Width(layout.Fixed(RailWidth - 4)).Wrapping(text.WrappingNone).Style(border)
+			// Three interior columns and one row give the glyph a true center cell.
+			content = text.New("󰍩").Style(border)
+			frame, width, height = tview.BorderSetPlain(), layout.Fixed(5), layout.Fixed(3)
 		}
 		outline := box.New(button.New(content).
 			Width(layout.Fill).Height(layout.Fill).
 			OnClick(railSelection(index))).
-			Borders(tview.BordersAll).BorderStyle(border).BorderSet(iconBorder).
-			Width(layout.Fill).Height(layout.Fixed(tileRows))
+			Borders(tview.BordersAll).BorderStyle(border).BorderSet(frame).
+			Width(width).Height(height)
 		tiles = append(tiles, outline)
 	}
 	var content tview.Widget = column.New()
@@ -205,7 +206,7 @@ func (m Model) RailView(focused bool) tview.Widget {
 			Axes(layout.Axes{Height: true}).
 			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * tileRows, tileRows }).
 			OnChange(func(s *viewport.ScrollState) tview.Msg { return railScroll(*s) })
-		content = column.New(tiles[0], servers)
+		content = column.New(tiles[0], servers).AlignX(tview.HorizontalAlignmentCenter)
 	}
 	return ui.Box(content, m.cfg, focused).Padding(0, 0, 0, 0).
 		Title(ui.Label("Guilds", m.cfg.Theme.Title, focused))
