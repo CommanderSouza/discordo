@@ -618,6 +618,12 @@ Default: `"alt+m"`
 
 Default: `"ctrl+k"`
 
+## keybinds.toggle_room_voice
+
+Join or leave the voice room currently shown in chat or highlighted in Channels.
+
+Default: `"alt+j"`
+
 ## keybinds.toggle_mute
 
 Start or stop sending what the microphone captures to the voice channel joined.
@@ -775,6 +781,10 @@ Default: `"-"`
 ### keybinds.guilds_tree.move_to_parent_node
 
 Default: `"p"`
+
+### keybinds.guilds_tree.toggle_hidden
+
+Default: `"H"`
 
 ### keybinds.guilds_tree.select_previous_unread
 

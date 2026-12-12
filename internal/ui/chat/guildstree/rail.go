@@ -30,7 +30,6 @@ import (
 const (
 	RailWidth = 8
 	tileRows  = 4
-	tileGap   = 1
 )
 
 // Draw each stroke against the edge of the image cell, rather than through
@@ -189,7 +188,9 @@ func (m Model) RailView(focused bool) tview.Widget {
 		if entry.icon != nil {
 			content = *entry.icon
 		} else if index == 0 {
-			content = text.New("󰍩").Style(border)
+			// The two half-block rows straddle the tile's vertical center.
+			content = text.New(" ▄▄ \n ▀▛ ").
+				Width(layout.Fixed(RailWidth - 4)).Wrapping(text.WrappingNone).Style(border)
 		}
 		outline := box.New(button.New(content).
 			Width(layout.Fill).Height(layout.Fill).
@@ -200,11 +201,11 @@ func (m Model) RailView(focused bool) tview.Widget {
 	}
 	var content tview.Widget = column.New()
 	if len(tiles) > 0 {
-		servers := viewport.New(column.New(tiles[1:]...).Spacing(tileGap), m.rail.scroll).
+		servers := viewport.New(column.New(tiles[1:]...), m.rail.scroll).
 			Axes(layout.Axes{Height: true}).
-			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * (tileRows + tileGap), tileRows }).
+			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * tileRows, tileRows }).
 			OnChange(func(s *viewport.ScrollState) tview.Msg { return railScroll(*s) })
-		content = column.New(tiles[0], servers).Spacing(tileGap)
+		content = column.New(tiles[0], servers)
 	}
 	return ui.Box(content, m.cfg, focused).Padding(0, 0, 0, 0).
 		Title(ui.Label("Guilds", m.cfg.Theme.Title, focused))

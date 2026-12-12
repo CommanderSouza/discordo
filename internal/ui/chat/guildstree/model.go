@@ -17,8 +17,11 @@ import (
 	"github.com/ayn2op/ningen/v3"
 	"github.com/ayn2op/ningen/v3/states/read"
 	"github.com/ayn2op/tview"
+	"github.com/ayn2op/tview/button"
 	"github.com/ayn2op/tview/cmd"
 	"github.com/ayn2op/tview/keybind"
+	"github.com/ayn2op/tview/layout"
+	"github.com/ayn2op/tview/row"
 	"github.com/ayn2op/tview/text"
 	"github.com/ayn2op/tview/tree"
 	"github.com/ayn2op/tview/viewport"
@@ -51,6 +54,8 @@ type Model struct {
 	guildNodes   map[discord.GuildID]*tree.Node
 	channelNodes map[discord.ChannelID]*tree.Node
 	dmRootNode   *tree.Node
+	showHidden   bool
+	newMessages  map[discord.ChannelID]discord.MessageID
 
 	// focused reports whether the tree takes keys.
 	focused bool
@@ -64,6 +69,7 @@ func NewModel(cfg *config.Config, state *ningen.State) Model {
 		voiceSession: voice.New(state.State, cfg.Voice.Sensitivity, cfg.Voice.Volume),
 		guildNodes:   make(map[discord.GuildID]*tree.Node),
 		channelNodes: make(map[discord.ChannelID]*tree.Node),
+		newMessages:  make(map[discord.ChannelID]discord.MessageID),
 	}
 }
 
@@ -97,6 +103,11 @@ func (m *Model) reset() *tree.Node {
 }
 
 func (m *Model) rebuild(event *gateway.ReadyEvent) {
+	for channel, latest := range m.newMessages {
+		if read := m.state.ReadState.ReadState(channel); read != nil && read.LastMessageID >= latest {
+			delete(m.newMessages, channel)
+		}
+	}
 	var previous any
 	if m.channelsRoot != nil {
 		previous = m.channelsRoot.Reference()
@@ -161,24 +172,30 @@ func (m *Model) rebuild(event *gateway.ReadyEvent) {
 }
 
 func (m Model) refreshReadState(event *read.UpdateEvent) {
-	if event.GuildID.IsValid() {
-		m.refreshGuildNode(event.GuildID)
+	if event.LastMessageID >= m.newMessages[event.ChannelID] {
+		delete(m.newMessages, event.ChannelID)
+	}
+	m.refreshChannel(event.ChannelID, event.GuildID)
+}
+
+func (m Model) refreshChannel(channelID discord.ChannelID, guildID discord.GuildID) {
+	if guildID.IsValid() {
+		m.refreshGuildNode(guildID)
 	} else if m.dmRootNode != nil {
 		setNodeText(m.dmRootNode, m.dmNodeText())
 	}
 
-	node := m.findNodeByRef(event.ChannelID)
+	node := m.findNodeByRef(channelID)
 	if node == nil {
 		return
 	}
-	channel, err := m.state.Cabinet.Channel(event.ChannelID)
+	channel, err := m.state.Cabinet.Channel(channelID)
 	if err != nil {
-		indication := m.state.ChannelIsUnread(event.ChannelID, ningen.UnreadOpts{IncludeMutedCategories: true})
+		indication := m.channelUnread(channelID)
 		setNodeNameStyle(node, tview.MergeStyle(m.cfg.Theme.GuildsTree.ChannelStyle.Style, unreadStyle(indication)))
 		return
 	}
 
-	setNodeText(node, m.channelText(*channel))
 	m.styleChannelNode(node, *channel)
 }
 
@@ -262,12 +279,22 @@ func (m Model) channelNodeStyle(channel discord.Channel) tview.Style {
 	default:
 		base = theme.ChannelStyle.Style
 	}
-	unread := unreadStyle(m.state.ChannelIsUnread(channel.ID, ningen.UnreadOpts{IncludeMutedCategories: true}))
+	unread := unreadStyle(m.channelUnread(channel.ID))
 	return tview.MergeStyle(base, unread)
+}
+
+func (m Model) channelUnread(id discord.ChannelID) ningen.UnreadIndication {
+	opts := ningen.UnreadOpts{IncludeMutedCategories: true}
+	unread := m.state.ChannelIsUnread(id, opts)
+	if unread == ningen.ChannelRead && m.newMessages[id].IsValid() && !m.state.ChannelIsMuted(id, opts) {
+		return ningen.ChannelUnread
+	}
+	return unread
 }
 
 func (m Model) styleChannelNode(node *tree.Node, channel discord.Channel) {
 	style := m.channelNodeStyle(channel)
+	setNodeText(node, m.channelText(channel))
 	setNodeNameStyle(node, style)
 	if channel.Type != discord.DirectMessage || len(channel.DMRecipients) != 1 {
 		return
@@ -297,11 +324,7 @@ func (m *Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
 }
 
 func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
-	if m.channelNodes[channel.ID] != nil {
-		return
-	}
-	needsViewPermission := !slices.Contains([]discord.ChannelType{discord.DirectMessage, discord.GroupDM, discord.GuildCategory}, channel.Type)
-	if needsViewPermission && !m.state.HasPermissions(channel.ID, discord.PermissionViewChannel) {
+	if m.channelNodes[channel.ID] != nil || !m.canListChannel(channel) {
 		return
 	}
 
@@ -325,6 +348,18 @@ func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
 	}
 	parent.AddChild(channelNode)
 	m.channelNodes[channel.ID] = channelNode
+}
+
+func (m Model) canListChannel(channel discord.Channel) bool {
+	if !m.showHidden && channel.GuildID.IsValid() && ui.HiddenChannelLabel(channel.Name) {
+		return false
+	}
+	switch channel.Type {
+	case discord.DirectMessage, discord.GroupDM, discord.GuildCategory:
+		return true
+	default:
+		return m.state.HasPermissions(channel.ID, discord.PermissionViewChannel)
+	}
 }
 
 // showVoiceMembers lists who is in each voice channel of the guild under it.
@@ -567,7 +602,11 @@ func setNodeText(node *tree.Node, name string) {
 
 // channelText returns the name of channel with its unread mentions after it.
 func (m Model) channelText(channel discord.Channel) string {
-	return ui.ChannelToString(channel, m.cfg.Icons, m.state) + mentionsLabel(m.mentions(channel))
+	var marker string
+	if channel.Type != discord.GuildCategory && m.channelUnread(channel.ID) != ningen.ChannelRead {
+		marker = "• "
+	}
+	return marker + ui.ChannelToString(channel, m.cfg.Icons, m.state) + mentionsLabel(m.mentions(channel))
 }
 
 // guildText returns the name of guild with the unread mentions in its channels after it.
@@ -612,7 +651,7 @@ func (m Model) createChannelNodes(node *tree.Node, channels []discord.Channel) {
 	// We precompute parent presence once to avoid the O(n^2) category-child scan.
 	hasChildByParentID := make(map[discord.ChannelID]struct{}, len(channels))
 	for _, channel := range channels {
-		if channel.ParentID.IsValid() {
+		if channel.ParentID.IsValid() && (m.showHidden || m.canListChannel(channel)) {
 			hasChildByParentID[channel.ParentID] = struct{}{}
 		}
 	}
@@ -699,11 +738,11 @@ func (m Model) isUnread(node *tree.Node) bool {
 	case discord.GuildID:
 		return m.state.GuildIsUnread(ref, ningen.GuildUnreadOpts{UnreadOpts: opts}) != ningen.ChannelRead
 	case discord.ChannelID:
-		return m.state.ChannelIsUnread(ref, opts) != ningen.ChannelRead
+		return m.channelUnread(ref) != ningen.ChannelRead
 	case dmNode:
 		channels, _ := m.state.PrivateChannels()
 		return slices.ContainsFunc(channels, func(channel discord.Channel) bool {
-			return m.state.ChannelIsUnread(channel.ID, opts) != ningen.ChannelRead
+			return m.channelUnread(channel.ID) != ningen.ChannelRead
 		})
 	}
 
@@ -825,6 +864,11 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		m.rebuild(msg)
 		return m, cmd.Batch{deleteIcons, m.rail.loadIcons()}
 	case *gateway.MessageCreateEvent:
+		if msg.ID.IsValid() && !ui.IsMe(m.state, msg.Author.ID) && !m.state.UserIsBlocked(msg.Author.ID) {
+			if seen := m.state.ReadState.ReadState(msg.ChannelID); seen == nil || seen.LastMessageID < msg.ID {
+				m.newMessages[msg.ChannelID] = max(msg.ID, m.newMessages[msg.ChannelID])
+			}
+		}
 		if !msg.GuildID.IsValid() {
 			if m.dmRootNode != nil && m.channelNodes[msg.ChannelID] == nil {
 				if channel, err := m.state.Cabinet.Channel(msg.ChannelID); err == nil {
@@ -833,6 +877,7 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 			}
 			m.moveDMToFront(msg.ChannelID)
 		}
+		m.refreshChannel(msg.ChannelID, msg.GuildID)
 		return m, nil
 	case *gateway.ChannelCreateEvent:
 		if m.dmRootNode != nil && (msg.Type == discord.DirectMessage || msg.Type == discord.GroupDM) {
@@ -868,9 +913,15 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case selectedMsg:
 		m.setCurrentNode(msg.node)
 		return m, m.selectNode(msg.node)
+	case toggleHiddenMsg:
+		m.toggleHidden()
+		return m, nil
 	case tview.KeyMsg:
 		keybinds := m.cfg.Keybinds.GuildsTree
 		switch {
+		case keybind.Matches(msg, keybinds.ToggleHidden.Keybind):
+			m.toggleHidden()
+			return m, nil
 		case keybind.Matches(msg, keybinds.CollapseAll.Keybind):
 			for _, node := range m.channelRoot().Children() {
 				node.CollapseAll()
@@ -922,6 +973,19 @@ func (m Model) View() tview.Widget {
 	if m.channelsRoot != nil {
 		title = m.channelsRoot.Spans()[0].Text
 	}
+	footer := ui.Label(m.voiceFooter(), m.cfg.Theme.Footer, m.focused)
+	if m.inGuild() {
+		label := "Show hidden"
+		if m.showHidden {
+			label = "Hide hidden"
+		}
+		key := m.cfg.Keybinds.GuildsTree.ToggleHidden.Keybind.Help().Key
+		if key != "" {
+			label = key + " " + label
+		}
+		toggle := button.New(ui.Label(label, m.cfg.Theme.Footer, true)).OnClick(toggleHiddenMsg{})
+		footer = row.New(toggle, footer).Spacing(1).Width(layout.Shrink)
+	}
 	return uitree.New(
 		m.channelRoot(),
 		m.current,
@@ -935,5 +999,5 @@ func (m Model) View() tview.Widget {
 		onSelect,
 	).
 		Title(ui.Label(title, m.cfg.Theme.Title, m.focused)).
-		Footer(ui.Label(m.voiceFooter(), m.cfg.Theme.Footer, m.focused))
+		Footer(footer)
 }

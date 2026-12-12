@@ -5,6 +5,7 @@ import (
 
 	"github.com/ayn2op/arikawa/v3/discord"
 	uitree "github.com/ayn2op/discordo/internal/ui/tree"
+	"github.com/ayn2op/tview"
 	"github.com/ayn2op/tview/help"
 	"github.com/ayn2op/tview/keybind"
 	"github.com/ayn2op/tview/tree"
@@ -41,18 +42,37 @@ func (m Model) selectDesc(node *tree.Node, desc string) string {
 }
 
 // toggleVoiceKeybinds returns the keybind that joins or leaves the highlighted voice channel, if it is one.
-func (m Model) toggleVoiceKeybinds() []keybind.Keybind {
-	channel := m.voiceChannel(m.current)
+func (m Model) voiceKeybind(node *tree.Node, binding keybind.Keybind) (keybind.Keybind, bool) {
+	channel := m.voiceChannel(node)
 	if channel == nil {
-		return nil
+		return binding, false
 	}
-
-	toggleVoice := m.cfg.Keybinds.GuildsTree.ToggleVoice.Keybind
 	if m.voiceSession.Status().ChannelID == channel.ID {
-		toggleVoice = toggleVoice.WithHelp(toggleVoice.Help().Key, "leave voice")
+		binding = binding.WithHelp(binding.Help().Key, "leave voice")
 	}
+	return binding, binding.Help().Key != ""
+}
 
-	return []keybind.Keybind{toggleVoice}
+func (m Model) roomVoiceNode() *tree.Node {
+	if m.focused && m.voiceChannel(m.current) != nil {
+		return m.current
+	}
+	return m.channelNodes[m.activeChannel]
+}
+
+func (m Model) RoomVoiceKeybind() (keybind.Keybind, bool) {
+	return m.voiceKeybind(m.roomVoiceNode(), m.cfg.Keybinds.ToggleRoomVoice.Keybind)
+}
+
+func (m Model) ToggleRoomVoice() tview.Cmd {
+	return m.toggleVoice(m.roomVoiceNode())
+}
+
+func (m Model) toggleVoiceKeybinds() []keybind.Keybind {
+	if binding, ok := m.voiceKeybind(m.current, m.cfg.Keybinds.GuildsTree.ToggleVoice.Keybind); ok {
+		return []keybind.Keybind{binding}
+	}
+	return nil
 }
 
 // volumeKeybinds returns the keybinds that play the highlighted voice member louder or quieter, if it is one.
@@ -68,7 +88,6 @@ func (m Model) volumeKeybinds() []keybind.Keybind {
 func (m Model) ShortHelp() []keybind.Keybind {
 	cfg := m.cfg.Keybinds.GuildsTree
 	shortHelp := append(uitree.SelectHelp(m.channelRoot(), m.current, cfg.TreeKeybinds), m.selectCurrentKeybind())
-	shortHelp = append(shortHelp, m.toggleVoiceKeybinds()...)
 	shortHelp = append(shortHelp, m.volumeKeybinds()...)
 	if m.canCollapseParent(m.current) {
 		shortHelp = append(shortHelp, cfg.CollapseParentNode.Keybind)
@@ -95,6 +114,10 @@ func (m Model) collapseKeybinds() []keybind.Keybind {
 	cfg := m.cfg.Keybinds.GuildsTree
 
 	var keybinds []keybind.Keybind
+
+	if m.inGuild() {
+		keybinds = append(keybinds, cfg.ToggleHidden.Keybind)
+	}
 	if m.canCollapseParent(m.current) {
 		keybinds = append(keybinds, cfg.CollapseParentNode.Keybind)
 	}

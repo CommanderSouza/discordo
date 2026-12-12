@@ -22,7 +22,7 @@ func NewModel(cfg *config.Config) Model {
 	return Model{Model: uipicker.NewModel(cfg, "Channels"), cfg: cfg}
 }
 
-func (m *Model) RefreshChannels(state *ningen.State) {
+func (m *Model) RefreshChannels(state *ningen.State, showHidden bool) {
 	var items picker.Items
 
 	privateChannels, err := state.Cabinet.PrivateChannels()
@@ -50,11 +50,34 @@ func (m *Model) RefreshChannels(state *ningen.State) {
 		}
 
 		for _, channel := range channels {
+			if channel.Type != discord.GuildCategory && !state.HasPermissions(channel.ID, discord.PermissionViewChannel) {
+				continue
+			}
+			if !showHidden && hiddenChannel(state, channel) {
+				continue
+			}
 			items = append(items, m.channelItem(state, &guild, channel))
 		}
 	}
 
 	m.SetItems(items)
+}
+
+func hiddenChannel(state *ningen.State, channel discord.Channel) bool {
+	for range 3 { // Discord nests threads in channels, then channels in categories.
+		if ui.HiddenChannelLabel(channel.Name) {
+			return true
+		}
+		if !channel.ParentID.IsValid() {
+			break
+		}
+		parent, err := state.Cabinet.Channel(channel.ParentID)
+		if err != nil {
+			break
+		}
+		channel = *parent
+	}
+	return false
 }
 
 func (m Model) channelItem(state *ningen.State, guild *discord.Guild, channel discord.Channel) picker.Item {

@@ -176,7 +176,7 @@ func (m *Model) togglePicker() {
 
 func (m *Model) openPicker() {
 	m.overlay = overlayChannelsPicker
-	m.channelsPicker.RefreshChannels(m.state)
+	m.channelsPicker.RefreshChannels(m.state, m.guildsTree.ShowHidden())
 }
 
 func (m *Model) closePicker() {
@@ -262,7 +262,13 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		clear(m.typers)
 
 		if m.cfg.AutoFocus {
-			m.setFocus(paneComposer)
+			switch msg.Channel.Type {
+			case discord.GuildVoice, discord.GuildStageVoice:
+				m.focused = paneMessagesList
+				m.setFocus(paneGuildsTree)
+			default:
+				m.setFocus(paneComposer)
+			}
 		}
 		title := ui.ChannelToString(msg.Channel, m.cfg.Icons, m.state) + " - " + consts.Name
 		// Not shown again soon.
@@ -356,6 +362,8 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 	case tview.KeyMsg:
 		keybinds := m.cfg.Keybinds
 		switch {
+		case m.overlay == overlayNone && keybind.Matches(msg, keybinds.ToggleRoomVoice.Keybind):
+			return m, m.guildsTree.ToggleRoomVoice()
 		case keybind.Matches(msg, keybinds.FocusGuildsTree.Keybind):
 			m.setFocus(paneGuildRail)
 			return m, nil

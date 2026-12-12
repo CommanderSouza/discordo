@@ -18,7 +18,7 @@ From the fork's root, with the Go version in `mise.toml`:
 ```sh
 mkdir -p dist
 PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
-sudo pacman -U dist/discordo-noctalia-0.4.0-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/discordo-noctalia-0.4.1-1-x86_64.pkg.tar.zst
 ```
 
 Open **Discordo** from your launcher to use a persistent Kitty session. Close
@@ -34,6 +34,12 @@ remaining width. Server icons fall back to initials when unavailable.
 Click a tile or use `Ctrl+G`, arrows, and `Enter` to switch server or DM view.
 `Alt+C` focuses Channels, `Ctrl+K` finds a channel or DM, and `Alt+M` toggles
 the optional members pane. `Alt+G` hides or shows the sidebar.
+Unread conversations and channels have a dot before their names. Discord's
+hidden-channel placeholders are omitted by default. Use **Show hidden** at the
+bottom of the Channels pane, or press `H` in that pane, to toggle them.
+Opening a voice room keeps focus in Channels; `Alt+J` joins or leaves from
+either Channels or the room's text chat. Focus the composer with `Ctrl+I`
+to send text when the server permits it.
 
 ### Upstream prebuilt binaries
 

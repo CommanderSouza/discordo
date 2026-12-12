@@ -65,7 +65,7 @@ func (k Keybind) MarshalTOML() ([]byte, error) {
 // Global returns the keybinds that act wherever the focus is.
 func (k Keybinds) Global() []keybind.Keybind {
 	return []keybind.Keybind{
-		k.ToggleGuildsTree.Keybind, k.ToggleMembersTree.Keybind, k.ToggleChannelsPicker.Keybind,
+		k.ToggleGuildsTree.Keybind, k.ToggleMembersTree.Keybind, k.ToggleChannelsPicker.Keybind, k.ToggleRoomVoice.Keybind,
 		k.ToggleMute.Keybind, k.ToggleDeafen.Keybind, k.LeaveVoice.Keybind,
 		k.ToggleHelp.Keybind, k.ToggleFullHelp.Keybind, k.Suspend.Keybind,
 		k.FocusGuildsTree.Keybind, k.FocusChannels.Keybind, k.FocusMembersTree.Keybind, k.FocusMessagesList.Keybind, k.FocusComposer.Keybind,
@@ -119,6 +119,7 @@ type TreeKeybinds struct {
 
 type GuildsTreeKeybinds struct {
 	TreeKeybinds
+	ToggleHidden Keybind `toml:"toggle_hidden"`
 	// Highlight the previous or next unread guild or channel, wrapping around.
 	SelectPreviousUnread Keybind `toml:"select_previous_unread"`
 	SelectNextUnread     Keybind `toml:"select_next_unread"`
@@ -226,6 +227,8 @@ type Keybinds struct {
 	// Hide/show the members tree.
 	ToggleMembersTree    Keybind `toml:"toggle_members_tree"`
 	ToggleChannelsPicker Keybind `toml:"toggle_channels_picker"`
+	// Join or leave the voice room currently shown in chat or highlighted in Channels.
+	ToggleRoomVoice Keybind `toml:"toggle_room_voice"`
 	// Start or stop sending what the microphone captures to the voice channel joined.
 	ToggleMute Keybind `toml:"toggle_mute"`
 	// Stop or start playing what is said in the voice channel joined. Stopping also mutes.
@@ -302,6 +305,7 @@ func defaultKeybinds() Keybinds {
 		ToggleGuildsTree:     key("toggle sidebar", "alt+g"),
 		ToggleMembersTree:    key("toggle members", "alt+m"),
 		ToggleChannelsPicker: key("channels picker", "ctrl+k"),
+		ToggleRoomVoice:      key("join voice", "alt+j"),
 		ToggleMute:           key("toggle mute", "alt+v"),
 		ToggleDeafen:         key("toggle deafen", "alt+d"),
 		LeaveVoice:           key("leave voice", "alt+l"),
@@ -325,6 +329,7 @@ func defaultKeybinds() Keybinds {
 		},
 		GuildsTree: GuildsTreeKeybinds{
 			TreeKeybinds:         tree,
+			ToggleHidden:         key("hidden channels", "H"),
 			SelectPreviousUnread: key("prev unread", "K"),
 			SelectNextUnread:     key("next unread", "J"),
 			ToggleVoice:          key("join voice", "v"),

@@ -10,6 +10,13 @@ import (
 	"github.com/ayn2op/ningen/v3"
 )
 
+// HiddenChannelLabel matches Discord's redacted placeholder, not a room
+// actually named "hidden".
+func HiddenChannelLabel(name string) bool {
+	return strings.HasPrefix(name, "__") && strings.HasSuffix(name, "__") &&
+		strings.EqualFold(strings.Trim(name, "_"), "hidden")
+}
+
 // ChannelToString returns how channel is shown in the UI: an icon for its type and its name, or the recipients' names for a DM.
 func ChannelToString(channel discord.Channel, icons config.Icons, state *ningen.State) string {
 	var icon string

@@ -9,6 +9,9 @@ var _ help.KeyMap = Model{}
 
 func (m Model) ShortHelp() []keybind.Keybind {
 	short := make([]keybind.Keybind, 0, 16)
+	if voice, ok := m.guildsTree.RoomVoiceKeybind(); ok && m.overlay == overlayNone {
+		short = append(short, voice)
+	}
 	if m.focused == paneGuildRail && m.overlay == overlayNone {
 		keys := m.cfg.Keybinds.GuildsTree
 		short = append(short, keys.SelectUp.Keybind, keys.SelectDown.Keybind, keys.SelectCurrent.Keybind)
@@ -22,6 +25,9 @@ func (m Model) ShortHelp() []keybind.Keybind {
 
 func (m Model) FullHelp() [][]keybind.Keybind {
 	full := make([][]keybind.Keybind, 0, 8)
+	if voice, ok := m.guildsTree.RoomVoiceKeybind(); ok && m.overlay == overlayNone {
+		full = append(full, []keybind.Keybind{voice})
+	}
 	if m.focused == paneGuildRail && m.overlay == overlayNone {
 		keys := m.cfg.Keybinds.GuildsTree
 		full = append(full, []keybind.Keybind{
