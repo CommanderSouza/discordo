@@ -63,8 +63,6 @@ func (m Model) activeKeyMap() help.KeyMap {
 		active = m.password
 	case tabQR:
 		active = m.qr
-	case tabToken:
-		active = m.token
 	}
 	keyMap, _ := active.(help.KeyMap)
 	return keyMap

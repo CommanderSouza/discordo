@@ -16,12 +16,6 @@ const (
 
 type tokenMsg string
 
-func useToken(token string) tview.Cmd {
-	return cmd.Task(func() tview.Msg {
-		return tokenMsg(token)
-	})
-}
-
 type loginMsg struct{}
 
 func getToken() tview.Cmd {

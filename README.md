@@ -18,7 +18,7 @@ From the fork's root, with the Go version in `mise.toml`:
 ```sh
 mkdir -p dist
 PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
-sudo pacman -U dist/discordo-noctalia-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/discordo-noctalia-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Open **Discordo** from your launcher or run `discordo` in a terminal. Closing
@@ -67,23 +67,18 @@ go build .
 
 2. Open the "Password" tab, enter your email address or E.164-formatted phone number and password, then click the "Login" button.
 
+3. If Discord asks for an authenticator code, enter the current six-digit code and choose "Verify".
+
 ### QR (UI)
 
 1. Run the `discordo` executable with no arguments.
 
-2. Click on the "Login with QR" button.
+2. Open the "QR" tab and scan the code with the Discord mobile app.
 
-3. Follow the instructions in the QR Login screen.
+3. Confirm the sign-in on your phone. If Discord requires a CAPTCHA, try password
+   sign-in or use the official Discord app or website.
 
-### Token (UI)
-
-1. Run the `discordo` executable with no arguments.
-
-2. Enter your token and click on the "Login" button to save it.
-
-### Token (environment variable)
-
-Discordo also accepts a session token through the `DISCORDO_TOKEN` environment variable.
+Successful sign-ins are saved through the system keyring when available.
 
 ## Configuration
 

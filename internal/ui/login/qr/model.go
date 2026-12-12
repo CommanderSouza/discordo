@@ -114,7 +114,8 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		return m, cmd.Batch{scheduleHeartbeat(m.heartbeatInterval), sendHeartbeat(m.conn)}
 
 	case error:
-		m.status = msg.Error()
+		m.qrCode = nil
+		m.status = "QR sign-in couldn't finish."
 		return m, closeConn(m.conn)
 	}
 

@@ -62,6 +62,12 @@ func (m Model) writeMessage(builder *markdown.Builder, message discord.Message, 
 		}
 	case discord.GuildMemberJoinMessage:
 		m.drawLayout(builder, message, baseStyle, false, func() { builder.Write("joined the server.", baseStyle) })
+	case discord.CallMessage:
+		label := "Call started"
+		if message.Call.EndedTimestamp != nil {
+			label = "Call ended"
+		}
+		m.drawLayout(builder, message, baseStyle, false, func() { builder.Write(label, baseStyle.Dim(true)) })
 	case discord.InlinedReplyMessage:
 		m.drawDefaultMessage(builder, message, root, baseStyle, false)
 	case discord.ChannelPinnedMessage:

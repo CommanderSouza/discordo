@@ -1,9 +1,6 @@
 package root
 
 import (
-	"github.com/ayn2op/tview/layout"
-	"os"
-
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/consts"
 	"github.com/ayn2op/discordo/internal/ui"
@@ -11,7 +8,6 @@ import (
 	"github.com/ayn2op/discordo/internal/ui/login"
 	"github.com/ayn2op/discordo/internal/ui/login/password"
 	"github.com/ayn2op/discordo/internal/ui/login/qr"
-	"github.com/ayn2op/discordo/internal/ui/login/token"
 	"github.com/ayn2op/tview"
 	"github.com/ayn2op/tview/backdrop"
 	"github.com/ayn2op/tview/box"
@@ -21,11 +17,10 @@ import (
 	"github.com/ayn2op/tview/help"
 	"github.com/ayn2op/tview/inert"
 	"github.com/ayn2op/tview/keybind"
+	"github.com/ayn2op/tview/layout"
 	"github.com/ayn2op/tview/stack"
 	"github.com/gdamore/tcell/v3"
 )
-
-const tokenEnvVarKey = "DISCORDO_TOKEN"
 
 // screen is what is shown above help.
 type screen int
@@ -121,16 +116,10 @@ func (m *Model) toggleHelp() {
 var _ tview.Model[Model] = Model{}
 
 func (m Model) Init() tview.Cmd {
-	var command tview.Cmd
-	if token := os.Getenv(tokenEnvVarKey); token != "" {
-		command = useToken(token)
-	} else {
-		command = getToken()
-	}
 	return cmd.Batch{
 		cmd.SetTitle(consts.Name),
 		initClipboard(),
-		command,
+		getToken(),
 	}
 }
 
@@ -145,8 +134,6 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case password.TokenMsg:
 		return m, cmd.Batch{m.showChat(string(msg)), setToken(string(msg))}
 	case qr.TokenMsg:
-		return m, cmd.Batch{m.showChat(string(msg)), setToken(string(msg))}
-	case token.TokenMsg:
 		return m, cmd.Batch{m.showChat(string(msg)), setToken(string(msg))}
 
 	case chat.StateClosedMsg:

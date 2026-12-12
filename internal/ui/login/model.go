@@ -8,7 +8,6 @@ import (
 	"github.com/ayn2op/discordo/internal/ui"
 	"github.com/ayn2op/discordo/internal/ui/login/password"
 	"github.com/ayn2op/discordo/internal/ui/login/qr"
-	"github.com/ayn2op/discordo/internal/ui/login/token"
 	"github.com/ayn2op/tview"
 	"github.com/ayn2op/tview/cmd"
 	"github.com/ayn2op/tview/column"
@@ -20,7 +19,6 @@ type tab int
 const (
 	tabPassword tab = iota
 	tabQR
-	tabToken
 	tabCount
 )
 
@@ -29,7 +27,6 @@ type Model struct {
 	cfg      *config.Config
 	password password.Model
 	qr       qr.Model
-	token    token.Model
 	active   tab
 }
 
@@ -40,7 +37,7 @@ func NewModel(cfg *config.Config) Model {
 // tabs returns the login methods as tabs set up by the tabs config.
 func (m Model) tabs() tabs.Widget {
 	cfg := m.cfg.UI.Tabs
-	return tabs.New(m.password.Label(), m.qr.Label(), m.token.Label()).
+	return tabs.New(m.password.Label(), m.qr.Label()).
 		Width(layout.Fill).
 		Alignment(cfg.Alignment.HorizontalAlignment).
 		Wrap(cfg.Wrap).
@@ -59,8 +56,6 @@ func (m Model) Init() tview.Cmd {
 		return m.password.Init()
 	case tabQR:
 		return m.qr.Init()
-	case tabToken:
-		return m.token.Init()
 	}
 	return nil
 }
@@ -69,11 +64,14 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	var errCmd tview.Cmd
 	switch msg := msg.(type) {
 	case selectTabMsg:
+		if m.password.Busy() {
+			return m, nil
+		}
 		m.active = tab(msg)
 		return m, m.Init()
 	case error:
 		// The active tab still gets the error, so the QR tab can close its connection.
-		errCmd = showErrorDialog(msg)
+		errCmd = showErrorDialog(msg, m.active, m.password.AwaitingTOTP())
 	}
 
 	var command tview.Cmd
@@ -82,8 +80,6 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		m.password, command = m.password.Update(msg)
 	case tabQR:
 		m.qr, command = m.qr.Update(msg)
-	case tabToken:
-		m.token, command = m.token.Update(msg)
 	}
 	return m, cmd.Batch{errCmd, command}
 }
@@ -96,8 +92,6 @@ func (m Model) View() tview.Widget {
 		content = m.password.View()
 	case tabQR:
 		content = m.qr.View()
-	case tabToken:
-		content = m.token.View()
 	}
 	t := m.tabs().
 		Active(int(m.active)).

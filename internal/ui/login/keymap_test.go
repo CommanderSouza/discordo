@@ -21,8 +21,7 @@ func TestModelShortHelp(t *testing.T) {
 		wantPrev, wantNext bool
 	}{
 		{"first tab", tabPassword, false, true},
-		{"middle tab", tabQR, true, true},
-		{"last tab", tabToken, true, false},
+		{"last tab", tabQR, true, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			m.active = tt.active

@@ -332,6 +332,28 @@ func TestModelDrawLayout(t *testing.T) {
 	}
 }
 
+func TestCallMessageRendersStatus(t *testing.T) {
+	ml := newTestModel(t, testConfig(t))
+	message := discord.Message{Type: discord.CallMessage, Author: discord.User{Username: "a"}}
+	ended := discord.NowTimestamp()
+	for _, test := range []struct {
+		ended *discord.Timestamp
+		want  string
+	}{
+		{nil, "Call started"},
+		{&ended, "Call ended"},
+	} {
+		message.Call.EndedTimestamp = test.ended
+		var rendered strings.Builder
+		for _, span := range ml.renderMessage(message, nil, tview.Style{}, false) {
+			rendered.WriteString(span.Text)
+		}
+		if !strings.Contains(rendered.String(), test.want) {
+			t.Errorf("got %q, want %q", rendered.String(), test.want)
+		}
+	}
+}
+
 func TestModelShouldGroup(t *testing.T) {
 	start := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	message := func(author string, after time.Duration, typ discord.MessageType) discord.Message {
