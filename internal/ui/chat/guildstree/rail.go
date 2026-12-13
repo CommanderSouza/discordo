@@ -1,8 +1,10 @@
 package guildstree
 
 import (
+	"bytes"
+	_ "embed"
 	"image"
-	_ "image/png"
+	"image/png"
 	"io"
 	"net/http"
 	"slices"
@@ -13,13 +15,14 @@ import (
 	"github.com/ayn2op/arikawa/v3/discord"
 	"github.com/ayn2op/discordo/internal/ui"
 	"github.com/ayn2op/tview"
-	"github.com/ayn2op/tview/box"
 	"github.com/ayn2op/tview/button"
 	"github.com/ayn2op/tview/cmd"
 	"github.com/ayn2op/tview/column"
 	tviewimage "github.com/ayn2op/tview/image"
 	"github.com/ayn2op/tview/keybind"
 	"github.com/ayn2op/tview/layout"
+	"github.com/ayn2op/tview/row"
+	"github.com/ayn2op/tview/spacer"
 	"github.com/ayn2op/tview/text"
 	"github.com/ayn2op/tview/tree"
 	"github.com/ayn2op/tview/viewport"
@@ -29,15 +32,14 @@ import (
 
 const (
 	RailWidth = 8
-	tileRows  = 4
+	tileRows  = 3
+	iconCols  = RailWidth - 4
+	dmIconURL = "embedded:direct-messages"
 )
 
-// Draw each stroke against the edge of the image cell, rather than through
-// the middle of the surrounding cell as ordinary box-drawing glyphs do.
-var iconBorder = tview.BorderSet{
-	Top: "▁", Bottom: "▔", Left: "▕", Right: "▏",
-	TopLeft: " ", TopRight: " ", BottomLeft: " ", BottomRight: " ",
-}
+//go:generate rsvg-convert -w 64 -h 64 dm.svg -o dm.png
+//go:embed dm.png
+var dmIconPNG []byte
 
 type railEntry struct {
 	node *tree.Node
@@ -77,6 +79,13 @@ func (r rail) loadIcons() tview.Cmd {
 			continue
 		}
 		tasks = append(tasks, cmd.Task(func() tview.Msg {
+			if entry.url == dmIconURL {
+				icon, err := png.Decode(bytes.NewReader(dmIconPNG))
+				if err != nil {
+					return nil
+				}
+				return IconLoadedMsg{url: entry.url, icon: icon}
+			}
 			resp, err := iconClient.Get(entry.url + "?size=32")
 			if err != nil {
 				return nil
@@ -123,7 +132,7 @@ func (m *Model) SetRailIcon(msg IconLoadedMsg, kittyID int, compressor tviewimag
 			if entry.icon != nil {
 				deleteOld = entry.icon.Delete()
 			}
-			icon := tviewimage.New(msg.icon).Width(RailWidth - 4)
+			icon := tviewimage.New(msg.icon).Width(iconCols)
 			if kittyID != 0 {
 				icon = icon.Kitty(kittyID).Compressor(compressor)
 			}
@@ -170,35 +179,32 @@ func (m *Model) UpdateRail(msg tview.Msg) bool {
 func (m Model) RailView(focused bool) tview.Widget {
 	var tiles []tview.Widget
 	for index, entry := range m.rail.entries {
-		border := tcell.StyleDefault.Foreground(color.Fuchsia)
-		if entry.node.Spans()[0].Style.HasUnderline() {
-			border = border.Foreground(color.Yellow)
-		} else if entry.node.Spans()[0].Style.HasBold() {
-			border = border.Foreground(color.Green)
+		style := entry.node.Spans()[0].Style
+		var marker string
+		accent := color.Fuchsia
+		switch {
+		case focused && index == m.rail.cursor:
+			marker, accent = "▏", color.Aqua
+		case entry.node == m.channelsRoot:
+			marker, accent = "▏", color.Blue
+		case style.HasUnderline():
+			marker, accent = "•", color.Yellow
+		case style.HasBold():
+			marker, accent = "•", color.Green
 		}
-		active := entry.node == m.channelsRoot
-		cursor := focused && index == m.rail.cursor
-		if active {
-			border = border.Foreground(color.Blue)
-		}
-		if cursor {
-			border = border.Foreground(color.Aqua)
-		}
-		var content tview.Widget = text.New(railInitials(entry.name)).Style(border.Bold(true))
-		frame, width, height := iconBorder, layout.Fill, layout.Fixed(tileRows)
+		var content tview.Widget = text.New(railInitials(entry.name)).
+			Width(layout.Fixed(iconCols)).AlignX(tview.HorizontalAlignmentCenter).
+			Style(tcell.StyleDefault.Foreground(accent).Bold(true))
 		if entry.icon != nil {
 			content = *entry.icon
-		} else if index == 0 {
-			// Three interior columns and one row give the glyph a true center cell.
-			content = text.New("󰍩").Style(border)
-			frame, width, height = tview.BorderSetPlain(), layout.Fixed(5), layout.Fixed(3)
 		}
-		outline := box.New(button.New(content).
-			Width(layout.Fill).Height(layout.Fill).
-			OnClick(railSelection(index))).
-			Borders(tview.BordersAll).BorderStyle(border).BorderSet(frame).
-			Width(width).Height(height)
-		tiles = append(tiles, outline)
+		tile := row.New(
+			text.New(marker).Width(layout.Fixed(1)).Style(tcell.StyleDefault.Foreground(accent)),
+			content,
+			spacer.New().Width(layout.Fixed(1)),
+		).AlignY(tview.VerticalAlignmentCenter)
+		tiles = append(tiles, button.New(tile).Width(layout.Fill).Height(layout.Fixed(tileRows)).
+			OnClick(railSelection(index)))
 	}
 	var content tview.Widget = column.New()
 	if len(tiles) > 0 {

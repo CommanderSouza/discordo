@@ -354,6 +354,43 @@ func TestCallMessageRendersStatus(t *testing.T) {
 	}
 }
 
+func TestSelectedCallUsesReadableForeground(t *testing.T) {
+	ml := newTestModel(t, testConfig(t))
+	ml.cfg.UI.MessagesList.Avatars.Preview = false
+	ended := discord.NowTimestamp()
+	ml.setMessages([]discord.Message{{
+		ID: 1, Type: discord.CallMessage, Author: discord.User{Username: "Robin"},
+		Timestamp: ended, Call: discord.MessageCall{EndedTimestamp: &ended},
+	}})
+	index := ml.messageIndex(len(ml.items), -1)
+	screen, err := tcell.NewTerminfoScreenFromTty(vt.NewMockTerm(vt.MockOptSize{X: 40, Y: 5}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+
+	readStyle := func() tcell.Style {
+		screen.Clear()
+		ml.buildItem(index).Draw(screen, tview.Rectangle{Width: 40, Height: 5})
+		letter, style, _ := screen.Get(0, 1)
+		if letter != "C" {
+			t.Fatalf("expected the status on the second row, got %q", letter)
+		}
+		return style
+	}
+	ml.setCursor(index)
+	if got, want := readStyle(), ml.cfg.Theme.MessagesList.SelectedMessageStyle.GetForeground(); got.HasDim() || got.GetForeground() != want {
+		t.Fatal("the selected call text should use the bright selection foreground")
+	}
+	ml.clearSelection()
+	if !readStyle().HasDim() {
+		t.Fatal("deselecting the call should restore its muted text")
+	}
+}
+
 func TestModelShouldGroup(t *testing.T) {
 	start := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	message := func(author string, after time.Duration, typ discord.MessageType) discord.Message {

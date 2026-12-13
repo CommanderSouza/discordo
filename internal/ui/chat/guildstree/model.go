@@ -98,7 +98,7 @@ func (m *Model) reset() *tree.Node {
 		SetReference(dmNode{}).
 		SetExpandable(true).
 		SetExpanded(false)
-	m.rail = rail{entries: []railEntry{{node: m.dmRootNode, name: dmNodeName}}}
+	m.rail = rail{entries: []railEntry{{node: m.dmRootNode, name: dmNodeName, url: dmIconURL}}}
 	return m.root.ClearChildren().AddChild(m.dmRootNode)
 }
 

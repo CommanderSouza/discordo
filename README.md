@@ -18,7 +18,7 @@ From the fork's root, with the Go version in `mise.toml`:
 ```sh
 mkdir -p dist
 PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
-sudo pacman -U dist/discordo-noctalia-0.4.2-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/discordo-noctalia-0.4.3-1-x86_64.pkg.tar.zst
 ```
 
 Open **Discordo** from your launcher to use a persistent Kitty session. Close

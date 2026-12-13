@@ -24,13 +24,15 @@ import (
 	"github.com/ayn2op/tview/spacer"
 	"github.com/ayn2op/tview/text"
 	"github.com/ayn2op/tview/viewport"
+	"github.com/gdamore/tcell/v3"
 	"github.com/yuin/goldmark/v2/ast"
 )
 
 type messageItem struct {
 	message discord.Message
 	// view is the message as drawn, keeping its wrapped text, or nil until it is shown and after what it shows changes.
-	view tview.Widget
+	view         tview.Widget
+	viewSelected bool
 	// separator is the line with the date of the message after it, or nil for a message.
 	separator tview.Widget
 	// grouped reports whether the message is drawn without a header, under that of the message before it.
@@ -274,20 +276,22 @@ func (m Model) buildItem(index int) tview.Widget {
 	}
 
 	// A voice message shows its player, which changes as it plays.
-	if item.view == nil || isVoiceMessage(item.message) {
-		item.view = m.itemView(item)
+	selected := index == m.cursor
+	if item.view == nil || item.viewSelected != selected || isVoiceMessage(item.message) {
+		item.view = m.itemView(item, selected)
+		item.viewSelected = selected
 	}
 	return item.view
 }
 
 // itemView returns the message of item with its header or avatar, embeds, previews, reactions and what it replies to.
-func (m Model) itemView(item *messageItem) tview.Widget {
+func (m Model) itemView(item *messageItem, selected bool) tview.Widget {
 	message := &item.message
 	root := m.contentRoot(item)
 	style := m.cfg.Theme.MessagesList.MessageStyle.Style
 
 	// Attachments are named in the text, before the embeds.
-	body := column.New(messageText(m.renderMessage(*message, root, style, item.grouped))).Height(layout.Shrink)
+	body := column.New(m.itemText(m.renderMessage(*message, root, style, item.grouped), selected)).Height(layout.Shrink)
 	for _, embed := range m.embedViews(*message, root) {
 		body = body.Push(embed)
 	}
@@ -320,10 +324,23 @@ func (m Model) itemView(item *messageItem) tview.Widget {
 	if message.Type == discord.InlinedReplyMessage && !m.blocked(message.Author) {
 		builder := new(markdown.Builder)
 		m.drawReply(builder, *message, style)
-		view = column.New(messageText(builder.Finish()), view).Height(layout.Shrink)
+		view = column.New(m.itemText(builder.Finish(), selected), view).Height(layout.Shrink)
 	}
 
 	return view
+}
+
+func (m Model) itemText(spans []text.Span, selected bool) tview.Widget {
+	foreground := m.cfg.Theme.MessagesList.SelectedMessageStyle.GetForeground()
+	if selected && foreground != tcell.ColorDefault {
+		for i := range spans {
+			// Keep syntax-highlighted blocks with their own backgrounds intact.
+			if spans[i].Style.GetBackground() == tcell.ColorDefault {
+				spans[i].Style = spans[i].Style.Foreground(foreground).Dim(false)
+			}
+		}
+	}
+	return messageText(spans)
 }
 
 // shouldGroup reports whether message is drawn under the header of previous, the message before it, which is nil for the first.

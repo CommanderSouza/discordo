@@ -1354,7 +1354,7 @@ Default: `{ foreground = "fuchsia" }`
 
 ### theme.messages_list.selected_message_style
 
-Default: `{ foreground = "black", background = "aqua" }`
+Default: `{ foreground = "white", background = "gray" }`
 
 ### theme.messages_list.embeds
 

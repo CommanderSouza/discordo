@@ -325,7 +325,7 @@ func defaultTheme() ThemeConfig {
 			AttachmentStyle:      Style{plain.Foreground(color.Yellow)},
 			ReactionStyle:        dim,
 			OwnReactionStyle:     Style{bold},
-			SelectedMessageStyle: selectRow,
+			SelectedMessageStyle: Style{plain.Foreground(color.White).Background(color.Gray)},
 			Embeds: MessagesListEmbedsThemeConfig{
 				ProviderStyle:    Style{italic.Dim(true)},
 				AuthorStyle:      Style{italic},
