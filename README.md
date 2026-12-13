@@ -11,15 +11,17 @@ accents, so it follows Noctalia's generated Kitty theme. Custom styles in
 
 ## Installation
 
-### Arch Linux (Noctalia fork)
+### Arch Linux and CachyOS (Noctalia fork)
 
-From the fork's root, with the Go version in `mise.toml`:
+On x86_64, add the [Disroot package repository](docs/arch-packages.md) once.
+If `dtach` is missing, install it with `paru -S dtach` (AUR), or build it from
+the AUR with `makepkg`. Then install Discordo:
 
 ```sh
-mkdir -p dist
-PKGDEST="$PWD/dist" mise exec -- makepkg -D packaging/arch -Cfd
-sudo pacman -U dist/discordo-noctalia-0.4.3-1-x86_64.pkg.tar.zst
+sudo pacman -Syu souzaricardo.apps.git.disroot.org/discordo-noctalia
 ```
+
+Future versions are included in normal `sudo pacman -Syu` upgrades.
 
 Open **Discordo** from your launcher to use a persistent Kitty session. Close
 the window to return to the tray, or click the tray icon to toggle the window.
