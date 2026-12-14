@@ -253,6 +253,12 @@ type GuildsTreeThemeConfig struct {
 	DirectStyle   Style `toml:"direct_style"`
 	ActiveStyle   Style `toml:"active_style"`
 	SelectedStyle Style `toml:"selected_style"`
+	// The style of the name of a channel with unread messages.
+	UnreadStyle Style `toml:"unread_style"`
+	// The style of the dot before an unread channel and of the unread pill on the rail.
+	UnreadMarkerStyle Style `toml:"unread_marker_style"`
+	// The style of the badge that counts unread mentions; its background colors the dot before a mentioned channel.
+	MentionBadgeStyle Style `toml:"mention_badge_style"`
 	// The style of whoever is speaking in the voice channel joined.
 	SpeakingStyle Style `toml:"speaking_style"`
 	// The style of how full a voice channel that has a user limit is.
@@ -306,13 +312,17 @@ func defaultTheme() ThemeConfig {
 		Border: StyleThemeConfig{Style{focus.NormalStyle.Dim(true)}, focus.ActiveStyle},
 		GuildsTree: GuildsTreeThemeConfig{
 			TreeThemeConfig: tree,
-			ChannelStyle:    Style{plain.Foreground(color.White)},
-			CategoryStyle:   Style{plain.Foreground(color.Fuchsia).Bold(true)},
-			DirectStyle:     Style{plain.Foreground(color.Silver)},
-			ActiveStyle:     Style{plain.Foreground(color.Black).Background(color.Blue).Bold(true)},
-			SelectedStyle:   selectRow,
-			SpeakingStyle:   Style{plain.Foreground(color.Green)},
-			VoiceLimitStyle: Style{plain.Foreground(color.DodgerBlue)},
+			// Read channels stay quiet, so unread ones stand out in white.
+			ChannelStyle:      Style{plain.Foreground(color.Gray)},
+			CategoryStyle:     Style{plain.Foreground(color.Fuchsia).Bold(true)},
+			DirectStyle:       Style{plain.Foreground(color.Silver)},
+			ActiveStyle:       Style{plain.Foreground(color.Black).Background(color.Blue).Bold(true)},
+			SelectedStyle:     selectRow,
+			UnreadStyle:       Style{plain.Foreground(color.White).Bold(true)},
+			UnreadMarkerStyle: Style{plain.Foreground(color.Green).Bold(true)},
+			MentionBadgeStyle: Style{plain.Foreground(color.Black).Background(color.Red).Bold(true)},
+			SpeakingStyle:     Style{plain.Foreground(color.Green)},
+			VoiceLimitStyle:   Style{plain.Foreground(color.DodgerBlue)},
 		},
 		MembersTree: tree,
 		ScrollBar:   ScrollBarThemeConfig{TrackStyle: dim, ThumbStyle: Style{blue}},

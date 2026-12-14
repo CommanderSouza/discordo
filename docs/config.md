@@ -1248,7 +1248,7 @@ Default: `{ foreground = "gray" }`
 
 ### theme.guilds_tree.channel_style
 
-Default: `{ foreground = "white" }`
+Default: `{ foreground = "gray" }`
 
 ### theme.guilds_tree.category_style
 
@@ -1265,6 +1265,24 @@ Default: `{ foreground = "black", background = "blue", attributes = "bold" }`
 ### theme.guilds_tree.selected_style
 
 Default: `{ foreground = "black", background = "aqua" }`
+
+### theme.guilds_tree.unread_style
+
+The style of the name of a channel with unread messages.
+
+Default: `{ foreground = "white", attributes = "bold" }`
+
+### theme.guilds_tree.unread_marker_style
+
+The style of the dot before an unread channel and of the unread pill on the rail.
+
+Default: `{ foreground = "green", attributes = "bold" }`
+
+### theme.guilds_tree.mention_badge_style
+
+The style of the badge that counts unread mentions; its background colors the dot before a mentioned channel.
+
+Default: `{ foreground = "black", background = "red", attributes = "bold" }`
 
 ### theme.guilds_tree.speaking_style
 

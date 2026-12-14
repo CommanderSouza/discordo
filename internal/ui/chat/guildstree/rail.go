@@ -14,6 +14,7 @@ import (
 
 	"github.com/ayn2op/arikawa/v3/discord"
 	"github.com/ayn2op/discordo/internal/ui"
+	"github.com/ayn2op/ningen/v3"
 	"github.com/ayn2op/tview"
 	"github.com/ayn2op/tview/button"
 	"github.com/ayn2op/tview/cmd"
@@ -22,7 +23,6 @@ import (
 	"github.com/ayn2op/tview/keybind"
 	"github.com/ayn2op/tview/layout"
 	"github.com/ayn2op/tview/row"
-	"github.com/ayn2op/tview/spacer"
 	"github.com/ayn2op/tview/text"
 	"github.com/ayn2op/tview/tree"
 	"github.com/ayn2op/tview/viewport"
@@ -35,6 +35,7 @@ const (
 	tileRows  = 3
 	iconCols  = RailWidth - 4
 	dmIconURL = "embedded:direct-messages"
+	railPill  = "▌"
 )
 
 //go:generate rsvg-convert -w 64 -h 64 dm.svg -o dm.png
@@ -46,6 +47,9 @@ type railEntry struct {
 	name string
 	url  string
 	icon *tviewimage.Widget
+	// What is unread in the guild or the direct messages, kept by refreshRailEntry.
+	unread   ningen.UnreadIndication
+	mentions int
 }
 
 type rail struct {
@@ -143,6 +147,28 @@ func (m *Model) SetRailIcon(msg IconLoadedMsg, kittyID int, compressor tviewimag
 	return nil
 }
 
+// refreshRailEntry recounts what is unread in the guild or the direct messages of node for its tile.
+func (m Model) refreshRailEntry(node *tree.Node) {
+	index := slices.IndexFunc(m.rail.entries, func(entry railEntry) bool { return entry.node == node })
+	if node == nil || index < 0 {
+		return
+	}
+	entry := &m.rail.entries[index]
+	switch ref := node.Reference().(type) {
+	case discord.GuildID:
+		entry.unread = m.state.GuildIsUnread(ref, ningen.GuildUnreadOpts{IncludeMutedCategories: true})
+		channels, _ := m.state.Cabinet.Channels(ref)
+		entry.mentions = m.mentions(channels...)
+	case dmNode:
+		channels, _ := m.state.Cabinet.PrivateChannels()
+		entry.unread = ningen.ChannelRead
+		for _, channel := range channels {
+			entry.unread = max(entry.unread, m.channelUnread(channel.ID))
+		}
+		entry.mentions = m.mentions(channels...)
+	}
+}
+
 // UpdateRail returns true when a tile was activated and the channels pane should take focus.
 func (m *Model) UpdateRail(msg tview.Msg) bool {
 	r := &m.rail
@@ -180,36 +206,49 @@ func (m *Model) UpdateRail(msg tview.Msg) bool {
 	return false
 }
 
+// RailView shows a tile per workspace: a tall pill beside the open one (cyan where the rail's cursor is),
+// a short pill and a dot beside one with unread messages, and a badge under it counting unread mentions.
 func (m Model) RailView(focused bool) tview.Widget {
+	theme := m.cfg.Theme.GuildsTree
 	var tiles []tview.Widget
 	for index, entry := range m.rail.entries {
-		var style tview.Style
-		if spans := entry.node.Spans(); len(spans) > 0 {
-			style = spans[0].Style
+		unread := entry.unread != ningen.ChannelRead || entry.mentions > 0
+		unreadColor := theme.UnreadMarkerStyle.GetForeground()
+		if entry.unread == ningen.ChannelMentioned || entry.mentions > 0 {
+			unreadColor = theme.MentionBadgeStyle.GetBackground()
 		}
-		var marker string
-		accent := color.Fuchsia
+
+		pill, pillColor := "", unreadColor
 		switch {
 		case focused && index == m.rail.cursor:
-			marker, accent = "▏", color.Aqua
+			pill, pillColor = railPill+"\n"+railPill+"\n"+railPill, theme.SelectedStyle.GetBackground()
 		case entry.node == m.channelsRoot:
-			marker, accent = "▏", color.Blue
-		case style.HasUnderline():
-			marker, accent = "•", color.Yellow
-		case style.HasBold():
-			marker, accent = "•", color.Green
+			pill, pillColor = railPill+"\n"+railPill+"\n"+railPill, theme.ActiveStyle.GetBackground()
+		case unread:
+			pill = "\n" + railPill
 		}
+
 		var content tview.Widget = text.New(railInitials(entry.name)).
 			Width(layout.Fixed(iconCols)).AlignX(tview.HorizontalAlignmentCenter).
-			Style(tcell.StyleDefault.Foreground(accent).Bold(true))
+			Style(tcell.StyleDefault.Foreground(color.Fuchsia).Bold(true))
 		if entry.icon != nil {
 			content = *entry.icon
 		}
-		tile := row.New(
-			text.New(marker).Width(layout.Fixed(1)).Style(tcell.StyleDefault.Foreground(accent)),
+		var dot string
+		if unread && entry.mentions == 0 {
+			dot = unreadGlyph
+		}
+		picture := row.New(
 			content,
-			spacer.New().Width(layout.Fixed(1)),
-		).AlignY(tview.VerticalAlignmentCenter)
+			text.New(dot).Width(layout.Fixed(1)).Style(tcell.StyleDefault.Foreground(unreadColor).Bold(true)),
+		).Height(layout.Fixed(tileRows - 1)).AlignY(tview.VerticalAlignmentCenter)
+		badge := text.Rich(mentionBadge(entry.mentions, theme.MentionBadgeStyle.Style)...).
+			Width(layout.Fixed(iconCols + 1)).Height(layout.Fixed(1)).AlignX(tview.HorizontalAlignmentRight)
+		tile := row.New(
+			text.New(pill).Width(layout.Fixed(1)).Height(layout.Fixed(tileRows)).
+				Style(tcell.StyleDefault.Foreground(pillColor)),
+			column.New(picture, badge),
+		)
 		tiles = append(tiles, button.New(tile).Width(layout.Fill).Height(layout.Fixed(tileRows)).
 			OnClick(railSelection(index)))
 	}

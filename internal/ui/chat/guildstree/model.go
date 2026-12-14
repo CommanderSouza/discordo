@@ -31,10 +31,17 @@ import (
 type dmNode struct{}
 
 const (
-	dmNodeName        = "Direct Messages"
-	maxMentions       = 99
-	mentionsFormat    = " (%d)"
-	maxMentionsFormat = " (%d+)"
+	dmNodeName  = "Direct Messages"
+	maxMentions = 99
+
+	// Every channel row starts with a two-column gutter, so names line up whether or not it holds a marker.
+	unreadGlyph  = "●"
+	presenceDot  = "●"
+	pillOpen     = "▐"
+	pillClose    = "▌"
+	badgeOpen    = "\ue0b6" // Powerline rounded caps, which kitty draws itself.
+	badgeClose   = "\ue0b4"
+	badgeSpacing = " "
 )
 
 type Model struct {
@@ -94,7 +101,7 @@ func (m *Model) reset() *tree.Node {
 	// Keep allocated map capacity; READY can rebuild often during reconnects.
 	clear(m.guildNodes)
 	clear(m.channelNodes)
-	m.dmRootNode = tree.NewNode(m.dmNodeText()).
+	m.dmRootNode = tree.NewNode(dmNodeName).
 		SetReference(dmNode{}).
 		SetExpandable(true).
 		SetExpanded(false)
@@ -169,6 +176,7 @@ func (m *Model) rebuild(event *gateway.ReadyEvent) {
 		target = m.dmRootNode
 	}
 	m.showChannels(target)
+	m.refreshRailEntry(m.dmRootNode)
 }
 
 func (m Model) refreshReadState(event *read.UpdateEvent) {
@@ -181,22 +189,17 @@ func (m Model) refreshReadState(event *read.UpdateEvent) {
 func (m Model) refreshChannel(channelID discord.ChannelID, guildID discord.GuildID) {
 	if guildID.IsValid() {
 		m.refreshGuildNode(guildID)
-	} else if m.dmRootNode != nil {
-		setNodeText(m.dmRootNode, m.dmNodeText())
+	} else {
+		m.refreshRailEntry(m.dmRootNode)
 	}
 
 	node := m.findNodeByRef(channelID)
 	if node == nil {
 		return
 	}
-	channel, err := m.state.Cabinet.Channel(channelID)
-	if err != nil {
-		indication := m.channelUnread(channelID)
-		setNodeNameStyle(node, tview.MergeStyle(m.cfg.Theme.GuildsTree.ChannelStyle.Style, unreadStyle(indication)))
-		return
+	if channel, err := m.state.Cabinet.Channel(channelID); err == nil {
+		m.styleChannelNode(node, *channel)
 	}
-
-	m.styleChannelNode(node, *channel)
 }
 
 func (m Model) refreshGuildNode(guildID discord.GuildID) {
@@ -206,10 +209,10 @@ func (m Model) refreshGuildNode(guildID discord.GuildID) {
 	}
 
 	if guild, err := m.state.Cabinet.Guild(guildID); err == nil {
-		setNodeText(node, m.guildText(*guild))
+		setNodeText(node, guild.Name)
 	}
 
-	setNodeNameStyle(node, m.guildNodeStyle(guildID))
+	m.refreshRailEntry(node)
 }
 
 func (m Model) updateDMNodeStyle(userID discord.UserID) {
@@ -258,16 +261,9 @@ func (m *Model) createFolderNode(folder gateway.GuildFolder, guildsByID map[disc
 	}
 }
 
-func (m Model) guildNodeStyle(guildID discord.GuildID) tview.Style {
-	indication := m.state.GuildIsUnread(guildID, ningen.GuildUnreadOpts{IncludeMutedCategories: true})
-	return unreadStyle(indication)
-}
-
-func (m Model) channelNodeStyle(channel discord.Channel) tview.Style {
+// channelNameStyle returns the style of the name of channel: its kind's, brightened while it has unread messages.
+func (m Model) channelNameStyle(channel discord.Channel, unread ningen.UnreadIndication) tview.Style {
 	theme := m.cfg.Theme.GuildsTree
-	if channel.ID == m.activeChannel {
-		return theme.ActiveStyle.Style
-	}
 	var base tview.Style
 	switch channel.Type {
 	case discord.DirectMessage, discord.GroupDM:
@@ -279,8 +275,10 @@ func (m Model) channelNodeStyle(channel discord.Channel) tview.Style {
 	default:
 		base = theme.ChannelStyle.Style
 	}
-	unread := unreadStyle(m.channelUnread(channel.ID))
-	return tview.MergeStyle(base, unread)
+	if unread == ningen.ChannelRead || channel.Type == discord.GuildCategory {
+		return base
+	}
+	return tview.MergeStyle(base, theme.UnreadStyle.Style)
 }
 
 func (m Model) channelUnread(id discord.ChannelID) ningen.UnreadIndication {
@@ -292,18 +290,53 @@ func (m Model) channelUnread(id discord.ChannelID) ningen.UnreadIndication {
 	return unread
 }
 
+// styleChannelNode lays out the row of channel: a gutter with its unread dot or the open-room pill, its name,
+// whether its recipient is online, how full it is and a badge with its unread mentions.
 func (m Model) styleChannelNode(node *tree.Node, channel discord.Channel) {
-	style := m.channelNodeStyle(channel)
-	setNodeText(node, m.channelText(channel))
-	setNodeNameStyle(node, style)
-	if channel.Type != discord.DirectMessage || len(channel.DMRecipients) != 1 {
+	theme := m.cfg.Theme.GuildsTree
+	unread := m.channelUnread(channel.ID)
+	name := ui.ChannelToString(channel, m.cfg.Icons, m.state)
+	style := m.channelNameStyle(channel, unread)
+	if channel.Type == discord.GuildCategory {
+		node.SetSpans(text.Span{Text: name, Style: style})
 		return
 	}
-	spans := node.Spans()[:1]
-	presence, err := m.state.Cabinet.Presence(discord.NullGuildID, channel.DMRecipients[0].ID)
-	if err == nil && presence.Status != discord.OfflineStatus && presence.Status != discord.InvisibleStatus {
-		dot := m.cfg.Theme.GuildsTree.StatusStyle(presence.Status).Background(style.GetBackground())
-		spans = append(spans, text.Span{Text: " •", Style: dot})
+
+	active := channel.ID == m.activeChannel
+	var spans []text.Span
+	switch {
+	case active:
+		style = theme.ActiveStyle.Style
+		pill := tcell.StyleDefault.Foreground(style.GetBackground())
+		spans = append(spans, text.Span{Text: pillOpen, Style: pill}, text.Span{Text: " ", Style: style})
+	case unread == ningen.ChannelMentioned:
+		dot := tcell.StyleDefault.Foreground(theme.MentionBadgeStyle.GetBackground()).Bold(true)
+		spans = append(spans, text.Span{Text: unreadGlyph, Style: dot}, text.Span{Text: " "})
+	case unread != ningen.ChannelRead:
+		spans = append(spans, text.Span{Text: unreadGlyph, Style: theme.UnreadMarkerStyle.Style}, text.Span{Text: " "})
+	default:
+		// The gutter carries the name's style, which the tree also gives the expand marker of forums.
+		spans = append(spans, text.Span{Text: "  ", Style: style})
+	}
+	spans = append(spans, text.Span{Text: name, Style: style})
+
+	if channel.Type == discord.DirectMessage && len(channel.DMRecipients) == 1 {
+		presence, err := m.state.Cabinet.Presence(discord.NullGuildID, channel.DMRecipients[0].ID)
+		if err == nil && presence.Status != discord.OfflineStatus && presence.Status != discord.InvisibleStatus {
+			dot := theme.StatusStyle(presence.Status).Background(style.GetBackground())
+			spans = append(spans, text.Span{Text: " ", Style: style}, text.Span{Text: presenceDot, Style: dot})
+		}
+	}
+	if channel.VoiceUserLimit > 0 {
+		label := fmt.Sprintf("%d/%d", len(node.Children()), channel.VoiceUserLimit)
+		spans = append(spans, text.Span{Text: " ", Style: style}, text.Span{Text: label, Style: theme.VoiceLimitStyle.Style.Background(style.GetBackground())})
+	}
+	if active {
+		spans = append(spans, text.Span{Text: " ", Style: style}, text.Span{Text: pillClose, Style: tcell.StyleDefault.Foreground(style.GetBackground())})
+	}
+	if count := m.mentions(channel); count > 0 {
+		spans = append(spans, text.Span{Text: badgeSpacing})
+		spans = append(spans, mentionBadge(count, theme.MentionBadgeStyle.Style)...)
 	}
 	node.SetSpans(spans...)
 }
@@ -312,15 +345,15 @@ func (m *Model) createGuildNode(parent *tree.Node, guild discord.Guild) {
 	if m.guildNodes[guild.ID] != nil {
 		return
 	}
-	guildNode := tree.NewNode(m.guildText(guild)).
+	guildNode := tree.NewNode(guild.Name).
 		SetReference(guild.ID).
 		SetExpandable(true).
 		SetExpanded(false).
 		SetIndent(m.cfg.Sidebar.Indents.Guild)
-	setNodeNameStyle(guildNode, m.guildNodeStyle(guild.ID))
 	parent.AddChild(guildNode)
 	m.guildNodes[guild.ID] = guildNode
 	m.rail.entries = append(m.rail.entries, railEntry{node: guildNode, name: guild.Name, url: guild.IconURLWithType(discord.PNGImage)})
+	m.refreshRailEntry(guildNode)
 }
 
 func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
@@ -329,7 +362,7 @@ func (m Model) createChannelNode(parent *tree.Node, channel discord.Channel) {
 	}
 
 	indents := m.cfg.Sidebar.Indents
-	channelNode := tree.NewNode(m.channelText(channel)).SetReference(channel.ID)
+	channelNode := tree.NewNode("").SetReference(channel.ID)
 	m.styleChannelNode(channelNode, channel)
 	channelNode.SetSelectedTextStyle(m.cfg.Theme.GuildsTree.SelectedStyle.Style)
 	switch channel.Type {
@@ -395,14 +428,8 @@ func (m *Model) setVoiceMembers(node *tree.Node, channel discord.Channel, states
 		}
 	}
 
-	// After its name, how full it is, if it can be.
-	spans := node.Spans()[:1]
-	if channel.VoiceUserLimit > 0 {
-		label := fmt.Sprintf("%d/%d", len(node.Children()), channel.VoiceUserLimit)
-		spans = append(spans, text.Span{Text: " "}, text.Span{Text: label, Style: m.cfg.Theme.GuildsTree.VoiceLimitStyle.Style})
-	}
-
-	node.SetSpans(spans...)
+	// Its row shows how full it is, if it can be.
+	m.styleChannelNode(node, channel)
 }
 
 // voiceMemberText returns the name of the member that state is of, and whether they are muted or deafened.
@@ -600,27 +627,6 @@ func setNodeText(node *tree.Node, name string) {
 	node.SetSpans(spans...)
 }
 
-// channelText returns the name of channel with its unread mentions after it.
-func (m Model) channelText(channel discord.Channel) string {
-	var marker string
-	if channel.Type != discord.GuildCategory && m.channelUnread(channel.ID) != ningen.ChannelRead {
-		marker = "• "
-	}
-	return marker + ui.ChannelToString(channel, m.cfg.Icons, m.state) + mentionsLabel(m.mentions(channel))
-}
-
-// guildText returns the name of guild with the unread mentions in its channels after it.
-func (m Model) guildText(guild discord.Guild) string {
-	channels, _ := m.state.Cabinet.Channels(guild.ID)
-	return guild.Name + mentionsLabel(m.mentions(channels...))
-}
-
-// dmNodeText returns the name of the direct messages node with their unread mentions after it.
-func (m Model) dmNodeText() string {
-	channels, _ := m.state.Cabinet.PrivateChannels()
-	return dmNodeName + mentionsLabel(m.mentions(channels...))
-}
-
 // mentions returns the number of unread mentions in channels.
 func (m Model) mentions(channels ...discord.Channel) (total int) {
 	for _, channel := range channels {
@@ -631,15 +637,25 @@ func (m Model) mentions(channels ...discord.Channel) (total int) {
 	return total
 }
 
-// mentionsLabel returns what follows a name with count unread mentions, or nothing if there are none.
+// mentionsLabel returns how a badge writes count unread mentions, or "" if there are none.
 func mentionsLabel(count int) string {
 	switch {
-	case count == 0:
+	case count <= 0:
 		return ""
 	case count > maxMentions:
-		return fmt.Sprintf(maxMentionsFormat, maxMentions)
+		return fmt.Sprintf("%d+", maxMentions)
 	}
-	return fmt.Sprintf(mentionsFormat, count)
+	return fmt.Sprint(count)
+}
+
+// mentionBadge returns a rounded pill in style with count unread mentions, or nothing if there are none.
+func mentionBadge(count int, style tview.Style) []text.Span {
+	label := mentionsLabel(count)
+	if label == "" {
+		return nil
+	}
+	caps := tcell.StyleDefault.Foreground(style.GetBackground())
+	return []text.Span{{Text: badgeOpen, Style: caps}, {Text: label, Style: style}, {Text: badgeClose, Style: caps}}
 }
 
 func (m Model) createChannelNodes(node *tree.Node, channels []discord.Channel) {
@@ -832,18 +848,6 @@ func (m Model) expandPathToNode(node *tree.Node) {
 	for _, ancestor := range m.root.PathTo(node) {
 		ancestor.Expand()
 	}
-}
-
-func unreadStyle(indication ningen.UnreadIndication) tview.Style {
-	var style tview.Style
-	switch indication {
-	case ningen.ChannelMentioned:
-		style = style.Underline(true)
-		fallthrough
-	case ningen.ChannelUnread:
-		style = style.Bold(true)
-	}
-	return style
 }
 
 var _ tview.Model[Model] = Model{}

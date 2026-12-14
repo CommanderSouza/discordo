@@ -101,9 +101,9 @@ func TestMentionsLabel(t *testing.T) {
 		want  string
 	}{
 		{"none", 0, ""},
-		{"some", 5, " (5)"},
-		{"most counted", maxMentions, " (99)"},
-		{"more", maxMentions + 1, " (99+)"},
+		{"some", 5, "5"},
+		{"most counted", maxMentions, "99"},
+		{"more", maxMentions + 1, "99+"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if got := mentionsLabel(test.count); got != test.want {
@@ -150,11 +150,11 @@ func TestModelRefreshReadState(t *testing.T) {
 
 		m.refreshReadState(&read.UpdateEvent{ReadState: gateway.ReadState{ChannelID: 2}, GuildID: guild.ID})
 
-		if got, want := guildNode.Spans()[0].Text, m.guildText(guild); got != want {
+		if got, want := guildNode.Spans()[0].Text, guild.Name; got != want {
 			t.Errorf("guild node text = %q, want %q", got, want)
 		}
-		if got, want := channelNode.Spans()[0].Text, m.channelText(channel); got != want {
-			t.Errorf("channel node text = %q, want %q", got, want)
+		if spans := channelNode.Spans(); len(spans) < 2 || spans[1].Text != "#general" {
+			t.Errorf("channel node spans = %v, want the gutter then #general", spans)
 		}
 	})
 }

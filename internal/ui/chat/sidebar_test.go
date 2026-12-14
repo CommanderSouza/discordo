@@ -2,7 +2,6 @@ package chat
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/ayn2op/arikawa/v3/discord"
@@ -65,7 +64,7 @@ func TestSidebarSwitchesBetweenGuildChannelsAndDMs(t *testing.T) {
 	}
 	m.setSelectedChannel(&general)
 	theme := m.cfg.Theme.GuildsTree
-	if node.Spans()[0].Style.GetBackground() != theme.ActiveStyle.GetBackground() ||
+	if node.Spans()[1].Style.GetBackground() != theme.ActiveStyle.GetBackground() ||
 		node.SelectedTextStyle().GetBackground() != theme.SelectedStyle.GetBackground() {
 		t.Fatal("the open room and keyboard cursor should use their own theme colors")
 	}
@@ -120,7 +119,7 @@ func TestUnreadDotForFirstDMMessageUntilRead(t *testing.T) {
 	message := discord.Message{ID: 101, ChannelID: dm.ID, Author: dm.DMRecipients[0]}
 	m.updatePane(paneGuildsTree, &gateway.MessageCreateEvent{Message: message})
 	dotted := func() bool {
-		return strings.HasPrefix(m.guildsTree.CurrentNode().Spans()[0].Text, "• ")
+		return m.guildsTree.CurrentNode().Spans()[0].Text == "●"
 	}
 	if !dotted() {
 		t.Fatal("a new message needs an unread dot even before a read cursor exists")
