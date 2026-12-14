@@ -1274,7 +1274,7 @@ Default: `{ foreground = "white", attributes = "bold" }`
 
 ### theme.guilds_tree.unread_marker_style
 
-The style of the dot before an unread channel and of the unread pill on the rail.
+The style of the dot before an unread channel and beside an unread server on the rail.
 
 Default: `{ foreground = "green", attributes = "bold" }`
 
@@ -1283,6 +1283,18 @@ Default: `{ foreground = "green", attributes = "bold" }`
 The style of the badge that counts unread mentions; its background colors the dot before a mentioned channel.
 
 Default: `{ foreground = "black", background = "red", attributes = "bold" }`
+
+### theme.guilds_tree.rail_active_style
+
+The background of the square behind the icon of the open server or Direct Messages on the rail.
+
+Default: `{ background = "gray" }`
+
+### theme.guilds_tree.rail_cursor_style
+
+The background of that square under the rail's keyboard cursor.
+
+Default: `{ background = "blue" }`
 
 ### theme.guilds_tree.speaking_style
 

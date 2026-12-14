@@ -38,8 +38,8 @@ Click a tile or use `Ctrl+G`, arrows, and `Enter` to switch server or DM view.
 the optional members pane. `Alt+G` hides or shows the sidebar.
 Read channels stay gray; unread ones turn white and bold with a green dot, and
 a red dot and a red pill count mentions. The open room sits in a blue pill. On
-the rail, a tall pill marks the open server (cyan under the keyboard cursor), a
-short pill and a dot mark unread servers, and a red badge counts mentions. Discord's
+the rail, the open server's icon sits in a gray square (blue under the keyboard
+cursor), and a corner dot marks unread servers or a red number counts mentions. Discord's
 hidden-channel placeholders are omitted by default. Use **Show hidden** at the
 bottom of the Channels pane, or press `H` in that pane, to toggle them.
 Opening a voice room keeps focus in Channels; `Alt+J` joins or leaves from

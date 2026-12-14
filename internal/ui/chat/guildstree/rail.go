@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -22,7 +23,6 @@ import (
 	tviewimage "github.com/ayn2op/tview/image"
 	"github.com/ayn2op/tview/keybind"
 	"github.com/ayn2op/tview/layout"
-	"github.com/ayn2op/tview/row"
 	"github.com/ayn2op/tview/text"
 	"github.com/ayn2op/tview/tree"
 	"github.com/ayn2op/tview/viewport"
@@ -32,10 +32,10 @@ import (
 
 const (
 	RailWidth = 8
+	railInner = RailWidth - 2
 	tileRows  = 3
-	iconCols  = RailWidth - 4
+	iconCols  = railInner - 2
 	dmIconURL = "embedded:direct-messages"
-	railPill  = "▌"
 )
 
 //go:generate rsvg-convert -w 64 -h 64 dm.svg -o dm.png
@@ -206,62 +206,134 @@ func (m *Model) UpdateRail(msg tview.Msg) bool {
 	return false
 }
 
-// RailView shows a tile per workspace: a tall pill beside the open one (cyan where the rail's cursor is),
-// a short pill and a dot beside one with unread messages, and a badge under it counting unread mentions.
+// RailView shows a tile per workspace: a square behind the icon of the open one (blue where the rail's cursor is),
+// and in its corner a dot when it has unread messages or a badge counting unread mentions.
 func (m Model) RailView(focused bool) tview.Widget {
 	theme := m.cfg.Theme.GuildsTree
-	var tiles []tview.Widget
+	tiles := make([]railTile, len(m.rail.entries))
 	for index, entry := range m.rail.entries {
-		unread := entry.unread != ningen.ChannelRead || entry.mentions > 0
-		unreadColor := theme.UnreadMarkerStyle.GetForeground()
-		if entry.unread == ningen.ChannelMentioned || entry.mentions > 0 {
-			unreadColor = theme.MentionBadgeStyle.GetBackground()
-		}
-
-		pill, pillColor := "", unreadColor
+		tile := railTile{box: color.Default, above: color.Default}
 		switch {
 		case focused && index == m.rail.cursor:
-			pill, pillColor = railPill+"\n"+railPill+"\n"+railPill, theme.SelectedStyle.GetBackground()
+			tile.box = theme.RailCursorStyle.GetBackground()
 		case entry.node == m.channelsRoot:
-			pill, pillColor = railPill+"\n"+railPill+"\n"+railPill, theme.ActiveStyle.GetBackground()
-		case unread:
-			pill = "\n" + railPill
+			tile.box = theme.RailActiveStyle.GetBackground()
+		}
+		// The DM tile has its own bottom edge, so the first guild has no square above it.
+		if index > 1 {
+			tile.above = tiles[index-1].box
 		}
 
-		var content tview.Widget = text.New(railInitials(entry.name)).
+		boxed := tcell.StyleDefault.Background(tile.box)
+		tile.icon = text.New(railInitials(entry.name)).
 			Width(layout.Fixed(iconCols)).AlignX(tview.HorizontalAlignmentCenter).
-			Style(tcell.StyleDefault.Foreground(color.Fuchsia).Bold(true))
+			Style(boxed.Foreground(color.Fuchsia).Bold(true))
 		if entry.icon != nil {
-			content = *entry.icon
+			tile.icon = *entry.icon
 		}
-		var dot string
-		if unread && entry.mentions == 0 {
-			dot = unreadGlyph
+		switch {
+		case entry.mentions > 9:
+			tile.corner, tile.cornerStyle = "+", theme.MentionBadgeStyle.Style
+		case entry.mentions > 0:
+			tile.corner, tile.cornerStyle = strconv.Itoa(entry.mentions), theme.MentionBadgeStyle.Style
+		case entry.unread != ningen.ChannelRead:
+			tile.corner, tile.cornerStyle = unreadGlyph, tview.MergeStyle(boxed, theme.UnreadMarkerStyle.Style)
 		}
-		picture := row.New(
-			content,
-			text.New(dot).Width(layout.Fixed(1)).Style(tcell.StyleDefault.Foreground(unreadColor).Bold(true)),
-		).Height(layout.Fixed(tileRows - 1)).AlignY(tview.VerticalAlignmentCenter)
-		badge := text.Rich(mentionBadge(entry.mentions, theme.MentionBadgeStyle.Style)...).
-			Width(layout.Fixed(iconCols + 1)).Height(layout.Fixed(1)).AlignX(tview.HorizontalAlignmentRight)
-		tile := row.New(
-			text.New(pill).Width(layout.Fixed(1)).Height(layout.Fixed(tileRows)).
-				Style(tcell.StyleDefault.Foreground(pillColor)),
-			column.New(picture, badge),
-		)
-		tiles = append(tiles, button.New(tile).Width(layout.Fill).Height(layout.Fixed(tileRows)).
-			OnClick(railSelection(index)))
+		tiles[index] = tile
 	}
+
 	var content tview.Widget = column.New()
 	if len(tiles) > 0 {
-		servers := viewport.New(column.New(tiles[1:]...), m.rail.scroll).
+		tileButton := func(index int) tview.Widget {
+			return button.New(tiles[index]).Width(layout.Fill).Height(layout.Fixed(tileRows)).OnClick(railSelection(index))
+		}
+		guilds := []tview.Widget{}
+		for index := 1; index < len(tiles); index++ {
+			guilds = append(guilds, tileButton(index))
+		}
+		guilds = append(guilds, railEdge{above: tiles[len(tiles)-1].box})
+		if len(tiles) == 1 {
+			guilds = nil
+		}
+		servers := viewport.New(column.New(guilds...), m.rail.scroll).
 			Axes(layout.Axes{Height: true}).
-			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * tileRows, tileRows }).
+			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * tileRows, tileRows + 1 }).
 			OnChange(func(s *viewport.ScrollState) tview.Msg { return railScroll(*s) })
-		content = column.New(tiles[0], servers).AlignX(tview.HorizontalAlignmentCenter)
+		content = column.New(tileButton(0), railEdge{above: tiles[0].box}, servers).AlignX(tview.HorizontalAlignmentCenter)
 	}
 	return ui.Box(content, m.cfg, focused).Padding(0, 0, 0, 0).
 		Title(ui.Label("Guilds", m.cfg.Theme.Title, focused))
+}
+
+// railTile draws a workspace on the rail: an edge row, then its icon two rows tall between a margin column and
+// a corner column. A square of color box fills it from half of the edge row down to half of the next tile's edge row,
+// so the icon sits in its middle; above is the color of the square of the tile before, whose bottom half-row it draws.
+type railTile struct {
+	icon        tview.Widget
+	box, above  tcell.Color
+	corner      string
+	cornerStyle tview.Style
+}
+
+func (t railTile) Size() (width, height layout.Length) {
+	return layout.Fixed(railInner), layout.Fixed(tileRows)
+}
+
+func (t railTile) Layout(limits layout.Limits) layout.Size {
+	width, height := t.Size()
+	return layout.Atomic(limits, width, height)
+}
+
+func (t railTile) Draw(screen tview.Screen, area tview.Rectangle) {
+	boxed := tcell.StyleDefault.Background(t.box)
+	edge, edgeStyle := halfEdge(t.above, t.box)
+	for x := range min(area.Width, railInner) {
+		screen.Put(area.X+x, area.Y, edge, edgeStyle)
+		for y := 1; y < min(area.Height, tileRows); y++ {
+			screen.Put(area.X+x, area.Y+y, " ", boxed)
+		}
+	}
+	if area.Height < tileRows {
+		return
+	}
+	t.icon.Draw(screen, tview.Rectangle{X: area.X + 1, Y: area.Y + 1, Width: iconCols, Height: tileRows - 1})
+	if t.corner != "" {
+		screen.Put(area.X+railInner-1, area.Y+1, t.corner, t.cornerStyle)
+	}
+}
+
+func (t railTile) Handle(msg tview.Msg, _ tview.Rectangle) tview.Msg { return msg }
+
+// railEdge is the row under the last tile of a list, which holds the bottom half-row of its square.
+type railEdge struct{ above tcell.Color }
+
+func (e railEdge) Size() (width, height layout.Length) {
+	return layout.Fixed(railInner), layout.Fixed(1)
+}
+
+func (e railEdge) Layout(limits layout.Limits) layout.Size {
+	width, height := e.Size()
+	return layout.Atomic(limits, width, height)
+}
+
+func (e railEdge) Draw(screen tview.Screen, area tview.Rectangle) {
+	edge, style := halfEdge(e.above, color.Default)
+	for x := range min(area.Width, railInner) {
+		screen.Put(area.X+x, area.Y, edge, style)
+	}
+}
+
+func (e railEdge) Handle(msg tview.Msg, _ tview.Rectangle) tview.Msg { return msg }
+
+// halfEdge returns the cell between a square of color above and one of color below, either of which may be Default for none.
+func halfEdge(above, below tcell.Color) (string, tview.Style) {
+	switch {
+	case above != color.Default:
+		return "▀", tcell.StyleDefault.Foreground(above).Background(below)
+	case below != color.Default:
+		return "▄", tcell.StyleDefault.Foreground(below)
+	}
+	return " ", tcell.StyleDefault
 }
 
 func railInitials(name string) string {

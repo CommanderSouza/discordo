@@ -255,10 +255,14 @@ type GuildsTreeThemeConfig struct {
 	SelectedStyle Style `toml:"selected_style"`
 	// The style of the name of a channel with unread messages.
 	UnreadStyle Style `toml:"unread_style"`
-	// The style of the dot before an unread channel and of the unread pill on the rail.
+	// The style of the dot before an unread channel and beside an unread server on the rail.
 	UnreadMarkerStyle Style `toml:"unread_marker_style"`
 	// The style of the badge that counts unread mentions; its background colors the dot before a mentioned channel.
 	MentionBadgeStyle Style `toml:"mention_badge_style"`
+	// The background of the square behind the icon of the open server or Direct Messages on the rail.
+	RailActiveStyle Style `toml:"rail_active_style"`
+	// The background of that square under the rail's keyboard cursor.
+	RailCursorStyle Style `toml:"rail_cursor_style"`
 	// The style of whoever is speaking in the voice channel joined.
 	SpeakingStyle Style `toml:"speaking_style"`
 	// The style of how full a voice channel that has a user limit is.
@@ -321,6 +325,8 @@ func defaultTheme() ThemeConfig {
 			UnreadStyle:       Style{plain.Foreground(color.White).Bold(true)},
 			UnreadMarkerStyle: Style{plain.Foreground(color.Green).Bold(true)},
 			MentionBadgeStyle: Style{plain.Foreground(color.Black).Background(color.Red).Bold(true)},
+			RailActiveStyle:   Style{plain.Background(color.Gray)},
+			RailCursorStyle:   Style{plain.Background(color.Blue)},
 			SpeakingStyle:     Style{plain.Foreground(color.Green)},
 			VoiceLimitStyle:   Style{plain.Foreground(color.DodgerBlue)},
 		},
