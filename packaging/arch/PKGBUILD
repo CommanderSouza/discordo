@@ -1,5 +1,5 @@
 pkgname=discordo-noctalia
-pkgver=0.4.3
+pkgver=0.4.4
 pkgrel=1
 pkgdesc='Discord terminal client with Noctalia colors'
 arch=('x86_64')
@@ -12,7 +12,8 @@ optdepends=('libpulse: voice audio through PulseAudio or PipeWire'
             'alsa-lib: voice audio through ALSA'
             'gnome-keyring: save your login via Secret Service'
             'wl-clipboard: clipboard integration under Wayland'
-            'zenity: select attachments')
+            'zenity: select attachments'
+            'umbriel: focus and toggle the window from the tray')
 provides=('discordo')
 conflicts=('discordo' 'discordo-git')
 options=('!lto')
@@ -20,6 +21,8 @@ _app_id=local.discordo.Chat
 
 build() {
   cd "$startdir/../.."
+  # Portable x86_64 code: the package is published to the Disroot repository.
+  export GOAMD64=v1
   go build -mod=readonly -trimpath -ldflags "-linkmode external -X 'github.com/ayn2op/discordo/cmd.packagedVersion=$pkgver'" -o "$srcdir/discordo" .
 }
 

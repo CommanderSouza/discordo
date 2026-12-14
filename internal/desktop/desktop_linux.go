@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -109,7 +110,7 @@ func (p paths) ensureRunning() error {
 		return err
 	}
 
-	exe, err := os.Executable()
+	exe, err := executable()
 	if err != nil {
 		return err
 	}
@@ -132,7 +133,7 @@ func (p paths) show(toggle bool) error {
 		// The window is still opening, or Umbriel IPC is unavailable.
 		return nil
 	}
-	exe, err := os.Executable()
+	exe, err := executable()
 	if err != nil {
 		return err
 	}
@@ -172,8 +173,24 @@ func (p paths) attachment() string {
 	if err != nil || info.Mode().Perm()&0o100 == 0 {
 		return ""
 	}
-	pid, _ := os.ReadFile(p.windowLock)
-	return strings.TrimSpace(string(pid))
+	data, _ := os.ReadFile(p.windowLock)
+	pid := strings.TrimSpace(string(data))
+	// A window that crashed leaves its pid behind; only trust a live process.
+	if n, err := strconv.Atoi(pid); err != nil || n <= 0 || unix.Kill(n, 0) != nil {
+		return ""
+	}
+	return pid
+}
+
+// executable returns the installed binary path. After a package upgrade the
+// running session's /proc/self/exe points at a deleted inode, so the kernel
+// reports "<path> (deleted)"; the new binary lives at the same path.
+func executable() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(exe, " (deleted)"), nil
 }
 
 func windowID(ctx context.Context) string {

@@ -152,6 +152,10 @@ func (m *Model) UpdateRail(msg tview.Msg) bool {
 	keys := m.cfg.Keybinds.GuildsTree.TreeKeybinds
 	switch msg := msg.(type) {
 	case railSelection:
+		// A click can arrive after the guild list shrank (left or removed guild).
+		if int(msg) < 0 || int(msg) >= len(r.entries) {
+			return false
+		}
 		m.showChannels(r.entries[int(msg)].node)
 		return true
 	case railScroll:
@@ -179,7 +183,10 @@ func (m *Model) UpdateRail(msg tview.Msg) bool {
 func (m Model) RailView(focused bool) tview.Widget {
 	var tiles []tview.Widget
 	for index, entry := range m.rail.entries {
-		style := entry.node.Spans()[0].Style
+		var style tview.Style
+		if spans := entry.node.Spans(); len(spans) > 0 {
+			style = spans[0].Style
+		}
 		var marker string
 		accent := color.Fuchsia
 		switch {

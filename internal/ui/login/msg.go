@@ -17,7 +17,7 @@ type selectTabMsg int
 
 func showErrorDialog(err error, active tab, verifying bool) tview.Cmd {
 	message := errorMessage(err, active, verifying)
-	slog.Info("sign-in did not complete", "reason", message)
+	slog.Info("sign-in did not complete", "reason", message, "err", err)
 	return ui.ShowDialog(message, ui.DialogButton{Label: "Close"})
 }
 
