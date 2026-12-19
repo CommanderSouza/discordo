@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ayn2op/arikawa/v3/discord"
@@ -22,6 +23,7 @@ import (
 	"github.com/ayn2op/tview/keybind"
 	"github.com/ayn2op/tview/layout"
 	"github.com/ayn2op/tview/row"
+	"github.com/ayn2op/tview/spacer"
 	"github.com/ayn2op/tview/text"
 	"github.com/ayn2op/tview/tree"
 	"github.com/ayn2op/tview/viewport"
@@ -298,7 +300,8 @@ func (m Model) styleChannelNode(node *tree.Node, channel discord.Channel) {
 	name := ui.ChannelToString(channel, m.cfg.Icons, m.state)
 	style := m.channelNameStyle(channel, unread)
 	if channel.Type == discord.GuildCategory {
-		node.SetSpans(text.Span{Text: name, Style: style})
+		// Categories are headings, written in capitals as Discord writes them.
+		node.SetSpans(text.Span{Text: strings.ToUpper(name), Style: style})
 		return
 	}
 
@@ -969,26 +972,13 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	return m, nil
 }
 
-// View shows channels for the workspace selected on the rail.
+// View shows channels for the workspace selected on the rail, under its name, over who you are.
 func (m Model) View() tview.Widget {
 	onChange := func(current *tree.Node) tview.Msg { return currentMsg{current} }
 	onSelect := func(n *tree.Node) tview.Msg { return selectedMsg{node: n} }
 	title := "Channels"
 	if m.channelsRoot != nil {
 		title = m.channelsRoot.Spans()[0].Text
-	}
-	footer := ui.Label(m.voiceFooter(), m.cfg.Theme.Footer, m.focused)
-	if m.inGuild() {
-		label := "Show hidden"
-		if m.showHidden {
-			label = "Hide hidden"
-		}
-		key := m.cfg.Keybinds.GuildsTree.ToggleHidden.Keybind.Help().Key
-		if key != "" {
-			label = key + " " + label
-		}
-		toggle := button.New(ui.Label(label, m.cfg.Theme.Footer, true)).OnClick(toggleHiddenMsg{})
-		footer = row.New(toggle, footer).Spacing(1).Width(layout.Shrink)
 	}
 	return uitree.New(
 		m.channelRoot(),
@@ -1003,5 +993,54 @@ func (m Model) View() tview.Widget {
 		onSelect,
 	).
 		Title(ui.Label(title, m.cfg.Theme.Title, m.focused)).
-		Footer(footer)
+		Footer(m.footerView()).
+		FooterRule(true)
+}
+
+// footerView returns your status, or the voice channel you are in, with the toggle for hidden channels on the right in a guild.
+func (m Model) footerView() tview.Widget {
+	theme := m.cfg.Theme
+	muted := theme.Footer.NormalStyle.Style
+	var spans []text.Span
+	if voice := m.voiceFooter(); voice != "" {
+		spans = append(spans, text.Span{Text: voice, Style: theme.GuildsTree.SpeakingStyle.Style})
+	} else if me, err := m.state.Cabinet.Me(); err == nil {
+		status := m.ownStatus(me.ID)
+		spans = append(spans,
+			text.Span{Text: presenceDot + " ", Style: theme.GuildsTree.StatusStyle(status)},
+			text.Span{Text: me.DisplayOrUsername(), Style: theme.Title.NormalStyle.Style},
+		)
+	}
+
+	var widgets []tview.Widget
+	if len(spans) > 0 {
+		widgets = append(widgets, text.Rich(spans...).Wrapping(text.WrappingNone))
+	}
+	widgets = append(widgets, spacer.New())
+	if m.inGuild() {
+		// The toggle is short, as the panel shares its row: a filled dot while hidden channels are shown.
+		label := "○ hidden"
+		if m.showHidden {
+			label = "● hidden"
+		}
+		if key := m.cfg.Keybinds.GuildsTree.ToggleHidden.Keybind.Help().Key; key != "" {
+			label = key + " " + label
+		}
+		widgets = append(widgets, button.New(text.New(label).Style(muted).Wrapping(text.WrappingNone)).Width(layout.Shrink).OnClick(toggleHiddenMsg{}))
+	}
+	if len(widgets) == 1 {
+		return nil
+	}
+	return row.New(widgets...).Spacing(1)
+}
+
+// ownStatus returns the status you show to others.
+func (m Model) ownStatus(id discord.UserID) discord.Status {
+	if presence, err := m.state.Cabinet.Presence(discord.NullGuildID, id); err == nil && presence.Status != "" {
+		return presence.Status
+	}
+	if status := m.cfg.Status; status != discord.UnknownStatus && status != "" {
+		return status
+	}
+	return discord.OnlineStatus
 }

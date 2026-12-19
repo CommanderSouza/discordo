@@ -33,6 +33,7 @@ import (
 	"github.com/ayn2op/ningen/v3"
 	"github.com/ayn2op/tview"
 	"github.com/ayn2op/tview/backdrop"
+	"github.com/ayn2op/tview/box"
 	"github.com/ayn2op/tview/center"
 	"github.com/ayn2op/tview/cmd"
 	"github.com/ayn2op/tview/column"
@@ -617,13 +618,19 @@ func (m Model) View() tview.Widget {
 		messages = stack.New(messages, popup)
 	}
 
-	var right tview.Widget = column.New(messages, m.paneView(paneComposer))
+	composer := m.paneView(paneComposer)
+	if !ui.Bordered(m.cfg) {
+		// The field of the composer keeps a margin from the lines around it.
+		composer = box.New(composer).Padding(0, 1, 1, 1).Height(layout.Shrink)
+	}
+	var right tview.Widget = column.New(messages, composer)
 
 	main := right
 	if m.membersTreeShown() {
 		width := m.cfg.MembersTree.WidthPercent
 		main = row.New(
 			column.New(main).Width(layout.FillPortion(100-width)),
+			ui.Separator(m.cfg),
 			column.New(m.paneView(paneMembersTree)).Width(layout.FillPortion(width)),
 		)
 	}
@@ -632,6 +639,7 @@ func (m Model) View() tview.Widget {
 		main = row.New(
 			column.New(m.paneView(paneGuildRail)).Width(layout.Fixed(guildstree.RailWidth)),
 			column.New(m.paneView(paneGuildsTree)).Width(layout.FillPortion(width)),
+			ui.Separator(m.cfg),
 			column.New(main).Width(layout.FillPortion(100-width)),
 		)
 	}

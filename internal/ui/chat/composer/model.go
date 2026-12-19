@@ -28,10 +28,10 @@ import (
 	"github.com/ayn2op/discordo/internal/ui/images"
 	"github.com/ayn2op/ningen/v3"
 	"github.com/ayn2op/tview"
-	"github.com/ayn2op/tview/box"
 	"github.com/ayn2op/tview/cmd"
 	"github.com/ayn2op/tview/keybind"
 	"github.com/ayn2op/tview/textarea"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rockorager/go-uucode"
 	"github.com/yuin/goldmark/v2/ast"
 	"golang.design/x/clipboard"
@@ -46,7 +46,7 @@ const (
 const (
 	noChannelPlaceholder    = "Select a channel to start chatting"
 	noPermissionPlaceholder = "You do not have permission to send messages in this channel."
-	messagePlaceholder      = "Message..."
+	messagePlaceholder      = "Message"
 )
 
 var mentionRegex = regexp.MustCompile("@[a-zA-Z0-9._]+")
@@ -127,7 +127,7 @@ func (m Model) placeholder() string {
 	case m.disabled:
 		return noPermissionPlaceholder
 	}
-	return messagePlaceholder
+	return messagePlaceholder + " " + ui.ChannelToString(*m.channel, m.cfg.Icons, m.state)
 }
 
 // SetFocused sets whether the composer takes keys and shows its completions.
@@ -136,17 +136,31 @@ func (m *Model) SetFocused(focused bool) {
 }
 
 // box returns the text area in a box with the title and footer.
-func (m *Model) box(focused bool) box.Widget {
+func (m *Model) box(focused bool) ui.Frame {
+	style := m.cfg.Theme.Composer.NormalStyle.Style
+	if focused {
+		style = m.cfg.Theme.Composer.ActiveStyle.Style
+	}
+	if ui.Bordered(m.cfg) {
+		style = tcell.StyleDefault
+	}
 	text := textarea.New(m.text, m.cursor).
+		Style(style).
 		Placeholder(m.placeholder()).
 		Keybind(m.keybind).
 		Focused(focused && !m.disabled).
 		OnInput(func(text string, cursor int) tview.Msg { return editMsg{text, cursor} }).
 		Height(layout.Shrink.Max(m.cfg.Composer.MaxHeight))
-	return ui.Box(text, m.cfg, focused).
+	frame := ui.Box(text, m.cfg, focused).
 		Title(ui.Label(m.title(), m.cfg.Theme.Title, focused)).
 		Footer(ui.Label(m.footer(), m.cfg.Theme.Footer, focused)).
 		Height(layout.Shrink)
+	if ui.Bordered(m.cfg) {
+		return frame
+	}
+
+	// Without a border, the composer is a field of its own color, with what it is doing above the text.
+	return frame.Rule(false).Background(style.GetBackground()).Padding(1, 1, 2, 2)
 }
 
 // title returns what the composer is doing: editing, replying, or nothing.

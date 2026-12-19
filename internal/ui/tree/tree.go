@@ -5,7 +5,6 @@ import (
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/ui"
 	"github.com/ayn2op/tview"
-	"github.com/ayn2op/tview/box"
 	"github.com/ayn2op/tview/layout"
 	"github.com/ayn2op/tview/tree"
 	"github.com/ayn2op/tview/viewport"
@@ -28,7 +27,7 @@ func New(
 	keybinds config.TreeKeybinds,
 	focused bool,
 	onChange, onSelect func(*tree.Node) tview.Msg,
-) box.Widget {
+) ui.Frame {
 	set := cfg.UI.Border.NormalSet.BorderSet
 	if focused {
 		set = cfg.UI.Border.ActiveSet.BorderSet

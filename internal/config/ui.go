@@ -145,6 +145,7 @@ type (
 	}
 
 	BorderUIConfig struct {
+		// Whether panes are drawn in boxes. Without, each pane has a header over a rule and a line separates it from the next.
 		Enabled bool `toml:"enabled"`
 		// [top, bottom, left, right]
 		Padding [4]int `toml:"padding"`
@@ -272,9 +273,9 @@ func defaultUI() UIConfig {
 		},
 		Title:       left,
 		Footer:      left,
-		Border:      BorderUIConfig{Enabled: true, Padding: [4]int{0, 0, 1, 1}, NormalSet: plain, ActiveSet: plain},
-		GuildsTree:  GuildsTreeUIConfig{TreeUIConfig{Graphics: true}, true},
-		MembersTree: TreeUIConfig{Graphics: true},
+		Border:      BorderUIConfig{Enabled: false, Padding: [4]int{0, 0, 1, 1}, NormalSet: plain, ActiveSet: plain},
+		GuildsTree:  GuildsTreeUIConfig{TreeUIConfig{Graphics: false}, true},
+		MembersTree: TreeUIConfig{Graphics: false},
 		ScrollBar: ScrollBarUIConfig{
 			SymbolSet:  SymbolSetWrapper{boxDrawing},
 			Visibility: ScrollBarVisibilityWrapper{viewport.ScrollBarVisibilityAutomatic},

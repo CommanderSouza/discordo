@@ -101,5 +101,10 @@ func (m Model) View() tview.Widget {
 		list, width = list.Width(layout.Fixed(max(int(cfg.MinWidth), m.maxDisplayWidth()))), layout.Shrink
 	}
 
-	return ui.Box(list, m.cfg, false).Title(ui.Label(m.title, m.cfg.Theme.Title, false)).BorderSet(set).Width(width).Height(layout.Shrink)
+	frame := ui.Box(list, m.cfg, false).Title(ui.Label(m.title, m.cfg.Theme.Title, false)).BorderSet(set).Width(width).Height(layout.Shrink)
+	if ui.Bordered(m.cfg) {
+		return frame
+	}
+	// Without a border the suggestions are a card of the dialog's color above the composer.
+	return frame.Rule(false).Background(m.cfg.Theme.Dialog.Style.GetBackground()).Padding(0, 0, 1, 1)
 }

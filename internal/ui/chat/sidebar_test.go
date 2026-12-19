@@ -2,7 +2,9 @@ package chat
 
 import (
 	"errors"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/ayn2op/arikawa/v3/discord"
 	"github.com/ayn2op/arikawa/v3/gateway"
@@ -10,6 +12,7 @@ import (
 	"github.com/ayn2op/ningen/v3/states/read"
 	"github.com/ayn2op/tview"
 	"github.com/gdamore/tcell/v3"
+	"github.com/gdamore/tcell/v3/vt"
 )
 
 func sidebarFixture(t *testing.T) (*Model, discord.Channel, discord.Channel) {
@@ -96,8 +99,9 @@ func TestHiddenChannelToggleWithMouseAndKeyboard(t *testing.T) {
 		t.Fatal("the hidden placeholder should be absent before toggling")
 	}
 
+	x, y := findOnScreen(t, m.View(), area, "hidden")
 	click := tview.MouseMsg{
-		EventMouse: tcell.NewEventMouse(12, area.Height-1, tcell.ButtonPrimary, tcell.ModNone),
+		EventMouse: tcell.NewEventMouse(x, y, tcell.ButtonPrimary, tcell.ModNone),
 		Action:     tview.MouseLeftDown,
 	}
 	*m, _ = m.Update(m.View().Handle(click, area))
@@ -161,4 +165,30 @@ func TestVoiceRoomKeepsJoinShortcutAcrossFocusChanges(t *testing.T) {
 	if _, command := m.Update(m.View().Handle(join, area)); command == nil {
 		t.Fatal("Alt+J should reach the voice room action from the text composer")
 	}
+}
+
+// findOnScreen draws widget in area and returns where label starts.
+func findOnScreen(t *testing.T, widget tview.Widget, area tview.Rectangle, label string) (int, int) {
+	t.Helper()
+	screen, err := tcell.NewTerminfoScreenFromTty(vt.NewMockTerm(vt.MockOptSize{X: vt.Col(area.Width), Y: vt.Row(area.Height)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	widget.Draw(screen, area)
+	for y := range area.Height {
+		var line strings.Builder
+		for x := range area.Width {
+			str, _, _ := screen.Get(x, y)
+			line.WriteString(str)
+		}
+		if x := strings.Index(line.String(), label); x >= 0 {
+			return utf8.RuneCountInString(line.String()[:x]), y
+		}
+	}
+	t.Fatalf("%q is not on the screen", label)
+	return 0, 0
 }

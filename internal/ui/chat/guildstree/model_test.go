@@ -153,8 +153,8 @@ func TestModelRefreshReadState(t *testing.T) {
 		if got, want := guildNode.Spans()[0].Text, guild.Name; got != want {
 			t.Errorf("guild node text = %q, want %q", got, want)
 		}
-		if spans := channelNode.Spans(); len(spans) < 2 || spans[1].Text != "#general" {
-			t.Errorf("channel node spans = %v, want the gutter then #general", spans)
+		if spans := channelNode.Spans(); len(spans) < 2 || spans[1].Text != "# general" {
+			t.Errorf("channel node spans = %v, want the gutter then # general", spans)
 		}
 	})
 }

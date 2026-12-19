@@ -210,9 +210,11 @@ func (m *Model) UpdateRail(msg tview.Msg) bool {
 // and in its corner a dot when it has unread messages or a badge counting unread mentions.
 func (m Model) RailView(focused bool) tview.Widget {
 	theme := m.cfg.Theme.GuildsTree
+	// Tiles with no square of their own take the background of the rail.
+	base := theme.RailStyle.GetBackground()
 	tiles := make([]railTile, len(m.rail.entries))
 	for index, entry := range m.rail.entries {
-		tile := railTile{box: color.Default, above: color.Default}
+		tile := railTile{box: base, above: base, base: base}
 		switch {
 		case focused && index == m.rail.cursor:
 			tile.box = theme.RailCursorStyle.GetBackground()
@@ -227,7 +229,7 @@ func (m Model) RailView(focused bool) tview.Widget {
 		boxed := tcell.StyleDefault.Background(tile.box)
 		tile.icon = text.New(railInitials(entry.name)).
 			Width(layout.Fixed(iconCols)).AlignX(tview.HorizontalAlignmentCenter).
-			Style(boxed.Foreground(color.Fuchsia).Bold(true))
+			Style(boxed.Foreground(m.cfg.Theme.Title.NormalStyle.GetForeground()).Bold(true))
 		if entry.icon != nil {
 			tile.icon = *entry.icon
 		}
@@ -251,7 +253,7 @@ func (m Model) RailView(focused bool) tview.Widget {
 		for index := 1; index < len(tiles); index++ {
 			guilds = append(guilds, tileButton(index))
 		}
-		guilds = append(guilds, railEdge{above: tiles[len(tiles)-1].box})
+		guilds = append(guilds, railEdge{above: tiles[len(tiles)-1].box, below: base})
 		if len(tiles) == 1 {
 			guilds = nil
 		}
@@ -259,24 +261,29 @@ func (m Model) RailView(focused bool) tview.Widget {
 			Axes(layout.Axes{Height: true}).
 			Target(func(int) (int, int) { return max(0, m.rail.cursor-1) * tileRows, tileRows + 1 }).
 			OnChange(func(s *viewport.ScrollState) tview.Msg { return railScroll(*s) })
-		content = column.New(tileButton(0), railEdge{above: tiles[0].box}, servers).AlignX(tview.HorizontalAlignmentCenter)
+		content = column.New(tileButton(0), railEdge{above: tiles[0].box, below: base}, servers).AlignX(tview.HorizontalAlignmentCenter)
 	}
-	return ui.Box(content, m.cfg, focused).Padding(0, 0, 0, 0).
-		Title(ui.Label("Guilds", m.cfg.Theme.Title, focused))
+	frame := ui.Box(content, m.cfg, focused).Padding(0, 0, 0, 0).Background(base)
+	if ui.Bordered(m.cfg) {
+		return frame.Title(ui.Label("Guilds", m.cfg.Theme.Title, focused))
+	}
+	// Without a border the rail lines up with the rule under the headers of the other panes.
+	return frame.Padding(1, 0, 0, 0)
 }
 
 // railTile draws a workspace on the rail: an edge row, then its icon two rows tall between a margin column and
 // a corner column. A square of color box fills it from half of the edge row down to half of the next tile's edge row,
 // so the icon sits in its middle; above is the color of the square of the tile before, whose bottom half-row it draws.
 type railTile struct {
-	icon        tview.Widget
-	box, above  tcell.Color
-	corner      string
-	cornerStyle tview.Style
+	icon             tview.Widget
+	box, above, base tcell.Color
+	corner           string
+	cornerStyle      tview.Style
 }
 
+// Size returns a width that fills the rail, so the cells beside the square take the rail's background.
 func (t railTile) Size() (width, height layout.Length) {
-	return layout.Fixed(railInner), layout.Fixed(tileRows)
+	return layout.Fill, layout.Fixed(tileRows)
 }
 
 func (t railTile) Layout(limits layout.Limits) layout.Size {
@@ -285,9 +292,11 @@ func (t railTile) Layout(limits layout.Limits) layout.Size {
 }
 
 func (t railTile) Draw(screen tview.Screen, area tview.Rectangle) {
+	screen.FillArea(area.X, area.Y, area.Width, min(area.Height, tileRows), ' ', tcell.StyleDefault.Background(t.base))
+	area = squareArea(area)
 	boxed := tcell.StyleDefault.Background(t.box)
 	edge, edgeStyle := halfEdge(t.above, t.box)
-	for x := range min(area.Width, railInner) {
+	for x := range area.Width {
 		screen.Put(area.X+x, area.Y, edge, edgeStyle)
 		for y := 1; y < min(area.Height, tileRows); y++ {
 			screen.Put(area.X+x, area.Y+y, " ", boxed)
@@ -298,17 +307,25 @@ func (t railTile) Draw(screen tview.Screen, area tview.Rectangle) {
 	}
 	t.icon.Draw(screen, tview.Rectangle{X: area.X + 1, Y: area.Y + 1, Width: iconCols, Height: tileRows - 1})
 	if t.corner != "" {
-		screen.Put(area.X+railInner-1, area.Y+1, t.corner, t.cornerStyle)
+		screen.Put(area.X+area.Width-1, area.Y+1, t.corner, t.cornerStyle)
 	}
+}
+
+// squareArea returns the columns of area that the square of a tile takes, in its middle.
+func squareArea(area tview.Rectangle) tview.Rectangle {
+	width := min(area.Width, railInner)
+	area.X += (area.Width - width) / 2
+	area.Width = width
+	return area
 }
 
 func (t railTile) Handle(msg tview.Msg, _ tview.Rectangle) tview.Msg { return msg }
 
-// railEdge is the row under the last tile of a list, which holds the bottom half-row of its square.
-type railEdge struct{ above tcell.Color }
+// railEdge is the row under the last tile of a list, which holds the bottom half-row of its square over below.
+type railEdge struct{ above, below tcell.Color }
 
 func (e railEdge) Size() (width, height layout.Length) {
-	return layout.Fixed(railInner), layout.Fixed(1)
+	return layout.Fill, layout.Fixed(1)
 }
 
 func (e railEdge) Layout(limits layout.Limits) layout.Size {
@@ -317,8 +334,10 @@ func (e railEdge) Layout(limits layout.Limits) layout.Size {
 }
 
 func (e railEdge) Draw(screen tview.Screen, area tview.Rectangle) {
-	edge, style := halfEdge(e.above, color.Default)
-	for x := range min(area.Width, railInner) {
+	screen.FillArea(area.X, area.Y, area.Width, min(area.Height, 1), ' ', tcell.StyleDefault.Background(e.below))
+	area = squareArea(area)
+	edge, style := halfEdge(e.above, e.below)
+	for x := range area.Width {
 		screen.Put(area.X+x, area.Y, edge, style)
 	}
 }

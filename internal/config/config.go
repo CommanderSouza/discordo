@@ -256,17 +256,17 @@ func Default() Config {
 		UI:    defaultUI(),
 		Voice: Voice{Sensitivity: -40, Volume: 100, VolumeStep: 10},
 		Icons: Icons{
-			GuildText:       "#",
+			GuildText:       "# ",
 			GuildVoice:      "♪ ",
 			GuildStageVoice: "♪ ",
 
-			GuildAnnouncementThread: "a-",
+			GuildAnnouncementThread: "» ",
 			GuildPublicThread:       "› ",
 			GuildPrivateThread:      "› ",
 
-			GuildAnnouncement: "a-",
+			GuildAnnouncement: "» ",
 			GuildForum:        "≡ ",
-			GuildStore:        "s-",
+			GuildStore:        "$ ",
 
 			VoiceMuted:    " (muted)",
 			VoiceDeafened: " (deafened)",

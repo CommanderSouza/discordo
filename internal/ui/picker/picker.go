@@ -61,5 +61,10 @@ func (m Model) View(onSelect func(picker.Item) tview.Msg, onCancel tview.Msg) tv
 		OnChange(func(s *picker.SearchState) tview.Msg { return changeMsg(*s) }).
 		OnSelect(onSelect).
 		OnCancel(onCancel)
-	return ui.Box(p, cfg, true).Title(ui.Label(m.title, cfg.Theme.Title, true))
+	frame := ui.Box(p, cfg, true).Title(ui.Label(m.title, cfg.Theme.Title, true))
+	if ui.Bordered(cfg) {
+		return frame
+	}
+	// Without a border the picker is a card of the dialog's color, which keeps it apart from what is behind it.
+	return frame.Rule(false).Background(cfg.Theme.Dialog.Style.GetBackground()).Padding(0, 1, 2, 2)
 }
