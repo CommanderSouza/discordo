@@ -1044,3 +1044,21 @@ func (m Model) ownStatus(id discord.UserID) discord.Status {
 	}
 	return discord.OnlineStatus
 }
+
+// Restyle draws every row and rail tile again in the colors of the theme, after it changed.
+func (m *Model) Restyle() {
+	for id, node := range m.channelNodes {
+		if channel, err := m.state.Cabinet.Channel(id); err == nil {
+			m.styleChannelNode(node, *channel)
+		}
+		node.SetSelectedTextStyle(m.cfg.Theme.GuildsTree.SelectedStyle.Style)
+	}
+	m.styleVoiceMembers()
+	for _, node := range m.guildNodes {
+		m.refreshRailEntry(node)
+	}
+	if m.dmRootNode != nil {
+		m.refreshRailEntry(m.dmRootNode)
+	}
+	m.SetFocused(m.focused)
+}

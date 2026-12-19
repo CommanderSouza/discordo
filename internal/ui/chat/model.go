@@ -226,6 +226,11 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 	switch msg := msg.(type) {
 	case gateway.Event:
 		return m, cmd.Batch{m.applyEvent(msg), listen(m.events)}
+	case ui.ThemeChangedMsg:
+		m.guildsTree.Restyle()
+		m.membersTree.Restyle()
+		m.messagesList.Restyle()
+		return m, nil
 	case guildstree.VoiceMsg:
 		return m, m.updatePane(paneGuildsTree, msg)
 	case guildstree.IconLoadedMsg:

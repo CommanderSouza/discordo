@@ -379,3 +379,8 @@ func (m Model) View() tview.Widget {
 	).
 		Title(ui.Label("Members", m.cfg.Theme.Title, m.focused))
 }
+
+// Restyle draws every member again in the colors of the theme, after it changed.
+func (m Model) Restyle() {
+	m.rebuild()
+}

@@ -817,3 +817,12 @@ func (m Model) View() tview.Widget {
 		Title(m.title()).
 		Footer(ui.Label(m.footer, m.cfg.Theme.Footer, m.focused))
 }
+
+// Restyle draws every message and separator again in the colors of the theme, after it changed.
+func (m *Model) Restyle() {
+	m.InvalidateRendered()
+	for index := range m.items {
+		m.items[index].grouped = false
+	}
+	m.rebuildItems()
+}
