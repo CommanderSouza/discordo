@@ -105,7 +105,7 @@ Default: `true`
 
 https://pkg.go.dev/time#Layout
 
-Default: `"3:04PM"`
+Default: `"3:04 PM"`
 
 # date_separator
 
@@ -301,7 +301,9 @@ Default: `"left"`
 
 ### ui.border.enabled
 
-Default: `true`
+Whether panes are drawn in boxes. Without, each pane has a header over a rule and a line separates it from the next.
+
+Default: `false`
 
 ### ui.border.padding
 
@@ -327,7 +329,7 @@ Default: `"plain"`
 
 Whether to draw lines that give the tree its shape.
 
-Default: `true`
+Default: `false`
 
 ### ui.guilds_tree.auto_expand_folders
 
@@ -339,7 +341,7 @@ Default: `true`
 
 Whether to draw lines that give the tree its shape.
 
-Default: `true`
+Default: `false`
 
 ## ui.scroll_bar
 
@@ -369,11 +371,11 @@ Default: `1`
 
 ### ui.messages_list.reply_indicator
 
-Default: `">"`
+Default: `"╭─"`
 
 ### ui.messages_list.forwarded_indicator
 
-Default: `"<"`
+Default: `"↱"`
 
 ### ui.messages_list.image_protocol
 
@@ -385,7 +387,7 @@ Default: `"auto"`
 
 #### ui.messages_list.attachments.show_links
 
-Default: `true`
+Default: `false`
 
 #### ui.messages_list.attachments.allowed_mime_types
 
@@ -470,7 +472,7 @@ Default: `true`
 
 The text between reactions.
 
-Default: `" • "`
+Default: `" "`
 
 ## ui.autocomplete
 
@@ -554,7 +556,7 @@ Default: `""`
 
 ## icons.guild_text
 
-Default: `"#"`
+Default: `"# "`
 
 ## icons.guild_voice
 
@@ -566,7 +568,7 @@ Default: `"♪ "`
 
 ## icons.guild_announcement_thread
 
-Default: `"a-"`
+Default: `"» "`
 
 ## icons.guild_public_thread
 
@@ -578,7 +580,7 @@ Default: `"› "`
 
 ## icons.guild_announcement
 
-Default: `"a-"`
+Default: `"» "`
 
 ## icons.guild_forum
 
@@ -586,7 +588,7 @@ Default: `"≡ "`
 
 ## icons.guild_store
 
-Default: `"s-"`
+Default: `"$ "`
 
 ## icons.voice_muted
 
@@ -1183,12 +1185,14 @@ Default: `"ctrl+c"`
 
 Styles of the widgets, each written as
 `{ foreground = "", background = "", attributes = "" or ["", ""], underline = "", underline_color = "" }`.
+The defaults follow Noctalia's palette for Luciole ($XDG_CONFIG_HOME/luciole/colors.toml) while it exists,
+and the terminal's ANSI colors otherwise.
 
 ## theme.title
 
 ### theme.title.normal_style
 
-Default: `{ foreground = "fuchsia" }`
+Default: `{ attributes = "bold" }`
 
 ### theme.title.active_style
 
@@ -1200,25 +1204,47 @@ Default: `{ foreground = "blue", attributes = "bold" }`
 
 ### theme.footer.normal_style
 
-Default: `{ foreground = "white" }`
+Default: `{ attributes = "dim" }`
 
 ### theme.footer.active_style
 
 The style used while the widget is focused.
 
-Default: `{ foreground = "blue", attributes = "bold" }`
+Default: `{ attributes = "dim" }`
 
 ## theme.border
 
+Without ui.border.enabled, the style of the rule under the header of each pane.
+
 ### theme.border.normal_style
 
-Default: `{ foreground = "white", attributes = "dim" }`
+Default: `{ foreground = "gray" }`
 
 ### theme.border.active_style
 
 The style used while the widget is focused.
 
-Default: `{ foreground = "blue", attributes = "bold" }`
+Default: `{ foreground = "blue" }`
+
+## theme.separator
+
+Without ui.border.enabled, the style of the lines between panes.
+
+Default: `{ foreground = "gray" }`
+
+## theme.composer
+
+The background of the message composer.
+
+### theme.composer.normal_style
+
+Default: `{}`
+
+### theme.composer.active_style
+
+The style used while the widget is focused.
+
+Default: `{}`
 
 ## theme.guilds_tree
 
@@ -1295,6 +1321,12 @@ Default: `{ background = "gray" }`
 The background of that square under the rail's keyboard cursor.
 
 Default: `{ background = "blue" }`
+
+### theme.guilds_tree.rail_style
+
+The background of the rail itself.
+
+Default: `{}`
 
 ### theme.guilds_tree.speaking_style
 
@@ -1386,7 +1418,49 @@ Default: `{ foreground = "fuchsia" }`
 
 Default: `{ foreground = "white", background = "gray" }`
 
+### theme.messages_list.timestamp_style
+
+The style of the time after an author and of "(edited)".
+
+Default: `{ attributes = "dim" }`
+
+### theme.messages_list.reply_style
+
+The style of the line above a reply that quotes what it replies to.
+
+Default: `{ attributes = "dim" }`
+
+### theme.messages_list.system_style
+
+The style of messages Discord writes itself, such as joins, pins and calls.
+
+Default: `{ attributes = "dim" }`
+
+### theme.messages_list.mentioned_style
+
+The style of a message that mentions you: its foreground colors the bar on its left, its background fills it.
+
+Default: `{ foreground = "yellow" }`
+
+### theme.messages_list.unread_separator_style
+
+The style of the line above the first message you have not read.
+
+Default: `{ foreground = "red" }`
+
+### theme.messages_list.code_style
+
+The style of inline code and timestamps. Without a background they are drawn in reverse.
+
+Default: `{}`
+
 ### theme.messages_list.embeds
+
+#### theme.messages_list.embeds.style
+
+The background of an embed.
+
+Default: `{}`
 
 #### theme.messages_list.embeds.provider_style
 
