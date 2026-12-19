@@ -9,6 +9,7 @@ import (
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/tview"
 	"github.com/ayn2op/tview/text"
+	"github.com/gdamore/tcell/v3"
 	"github.com/yuin/goldmark/v2/ast"
 )
 
@@ -85,13 +86,13 @@ func (w *walker) enter(node ast.Node) ast.WalkStatus {
 			return ast.WalkSkipChildren
 		}
 
-		w.pushStyle(applyInlineAttr(w.style(), node.Attr, w.linkDepth > 0))
+		w.pushStyle(applyInlineAttr(w.style(), node.Attr, w.linkDepth > 0, theme.CodeStyle.Style))
 	case *md.Mention:
 		w.builder.Write(mentionText(node), tview.MergeStyle(w.style(), theme.MentionStyle.Style))
 	case *md.Emoji:
 		w.writeEmoji(node)
 	case *md.Timestamp:
-		w.builder.Write(node.Format(time.Now()), w.style().Reverse(true))
+		w.builder.Write(node.Format(time.Now()), codeStyle(w.style(), theme.CodeStyle.Style))
 	}
 
 	return ast.WalkContinue
@@ -206,7 +207,15 @@ func mentionText(node *md.Mention) string {
 	}
 }
 
-func applyInlineAttr(style tview.Style, attr md.Attribute, inLink bool) tview.Style {
+// codeStyle returns style with code over it, or reversed if code has no background of its own.
+func codeStyle(style, code tview.Style) tview.Style {
+	if code.GetBackground() == tcell.ColorDefault {
+		return style.Reverse(true)
+	}
+	return tview.MergeStyle(style, code)
+}
+
+func applyInlineAttr(style tview.Style, attr md.Attribute, inLink bool, code tview.Style) tview.Style {
 	if attr&md.AttrBold != 0 {
 		style = style.Bold(true)
 	}
@@ -221,7 +230,7 @@ func applyInlineAttr(style tview.Style, attr md.Attribute, inLink bool) tview.St
 	}
 	// Link labels like `hash` should still look like links, not highlighted blocks.
 	if attr&md.AttrMonospace != 0 && !inLink {
-		style = style.Reverse(true)
+		style = codeStyle(style, code)
 	}
 
 	return style

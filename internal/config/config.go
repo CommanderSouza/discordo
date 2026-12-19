@@ -13,6 +13,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/ayn2op/arikawa/v3/discord"
 	"github.com/ayn2op/discordo/internal/consts"
+	"github.com/ayn2op/discordo/internal/palette"
 )
 
 const fileName = "config.toml"
@@ -212,7 +213,14 @@ type (
 		Keybinds Keybinds `toml:"keybinds"`
 		// Styles of the widgets, each written as
 		// `{ foreground = "", background = "", attributes = "" or ["", ""], underline = "", underline_color = "" }`.
+		// The defaults follow Noctalia's palette for Luciole ($XDG_CONFIG_HOME/luciole/colors.toml) while it exists,
+		// and the terminal's ANSI colors otherwise.
 		Theme ThemeConfig `toml:"theme"`
+
+		// Palette is the palette the theme was made from, or nil for the ANSI theme.
+		Palette *palette.Palette `toml:"-"`
+		// path is the file the configuration was read from, which ApplyPalette reads the theme from again.
+		path string
 	}
 )
 
@@ -285,6 +293,7 @@ func DefaultPath() string {
 // Load reads the configuration file and parses it.
 func Load(path string) (*Config, error) {
 	cfg := Default()
+	cfg.path = path
 	file, err := os.Open(path)
 	switch {
 	case os.IsNotExist(err):

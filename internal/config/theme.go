@@ -200,11 +200,25 @@ type (
 		MessageStyle         Style `toml:"message_style"`
 		DateStyle            Style `toml:"date_style"`
 		SelectedMessageStyle Style `toml:"selected_message_style"`
+		// The style of the time after an author and of "(edited)".
+		TimestampStyle Style `toml:"timestamp_style"`
+		// The style of the line above a reply that quotes what it replies to.
+		ReplyStyle Style `toml:"reply_style"`
+		// The style of messages Discord writes itself, such as joins, pins and calls.
+		SystemStyle Style `toml:"system_style"`
+		// The style of a message that mentions you: its foreground colors the bar on its left, its background fills it.
+		MentionedStyle Style `toml:"mentioned_style"`
+		// The style of the line above the first message you have not read.
+		UnreadSeparatorStyle Style `toml:"unread_separator_style"`
+		// The style of inline code and timestamps. Without a background they are drawn in reverse.
+		CodeStyle Style `toml:"code_style"`
 
 		Embeds MessagesListEmbedsThemeConfig `toml:"embeds"`
 	}
 
 	MessagesListEmbedsThemeConfig struct {
+		// The background of an embed.
+		Style            Style `toml:"style"`
 		ProviderStyle    Style `toml:"provider_style"`
 		AuthorStyle      Style `toml:"author_style"`
 		TitleStyle       Style `toml:"title_style"`
@@ -233,7 +247,12 @@ type (
 	ThemeConfig struct {
 		Title  StyleThemeConfig `toml:"title"`
 		Footer StyleThemeConfig `toml:"footer"`
+		// Without ui.border.enabled, the style of the rule under the header of each pane.
 		Border StyleThemeConfig `toml:"border"`
+		// Without ui.border.enabled, the style of the lines between panes.
+		Separator Style `toml:"separator"`
+		// The background of the message composer.
+		Composer StyleThemeConfig `toml:"composer"`
 		// The status styles are those of direct-message recipients.
 		GuildsTree GuildsTreeThemeConfig `toml:"guilds_tree"`
 		// The status styles are those of the dot before each member.
@@ -263,6 +282,8 @@ type GuildsTreeThemeConfig struct {
 	RailActiveStyle Style `toml:"rail_active_style"`
 	// The background of that square under the rail's keyboard cursor.
 	RailCursorStyle Style `toml:"rail_cursor_style"`
+	// The background of the rail itself.
+	RailStyle Style `toml:"rail_style"`
 	// The style of whoever is speaking in the voice channel joined.
 	SpeakingStyle Style `toml:"speaking_style"`
 	// The style of how full a voice channel that has a user limit is.
@@ -311,9 +332,10 @@ func defaultTheme() ThemeConfig {
 		}
 	)
 	return ThemeConfig{
-		Title:  StyleThemeConfig{Style{plain.Foreground(color.Fuchsia)}, focus.ActiveStyle},
-		Footer: focus,
-		Border: StyleThemeConfig{Style{focus.NormalStyle.Dim(true)}, focus.ActiveStyle},
+		Title:     StyleThemeConfig{Style{plain.Bold(true)}, focus.ActiveStyle},
+		Footer:    StyleThemeConfig{dim, dim},
+		Border:    StyleThemeConfig{Style{plain.Foreground(color.Gray)}, Style{blue}},
+		Separator: Style{plain.Foreground(color.Gray)},
 		GuildsTree: GuildsTreeThemeConfig{
 			TreeThemeConfig: tree,
 			// Read channels stay quiet, so unread ones stand out in white.
@@ -342,6 +364,11 @@ func defaultTheme() ThemeConfig {
 			ReactionStyle:        dim,
 			OwnReactionStyle:     Style{bold},
 			SelectedMessageStyle: Style{plain.Foreground(color.White).Background(color.Gray)},
+			TimestampStyle:       dim,
+			ReplyStyle:           dim,
+			SystemStyle:          dim,
+			MentionedStyle:       Style{plain.Foreground(color.Yellow)},
+			UnreadSeparatorStyle: Style{plain.Foreground(color.Red)},
 			Embeds: MessagesListEmbedsThemeConfig{
 				ProviderStyle:    Style{italic.Dim(true)},
 				AuthorStyle:      Style{italic},

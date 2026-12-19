@@ -10,6 +10,7 @@ import (
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/desktop"
 	"github.com/ayn2op/discordo/internal/logger"
+	"github.com/ayn2op/discordo/internal/palette"
 	"github.com/ayn2op/discordo/internal/ui/root"
 	"github.com/ayn2op/tview"
 	"github.com/gdamore/tcell/v3"
@@ -47,6 +48,15 @@ func Run() error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
+	// A palette that cannot be read leaves the ANSI theme, as the terminal's colors still apply.
+	colors, colorsStamp, err := palette.Load(palette.Path())
+	if err != nil {
+		slog.Warn("failed to load palette", "path", colorsStamp.Path, "err", err)
+	}
+	if err := cfg.ApplyPalette(colors); err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
 	screen, err := tcell.NewScreen()
 	if err != nil {
 		return fmt.Errorf("failed to create screen: %w", err)
@@ -66,6 +76,7 @@ func Run() error {
 	}
 
 	model := root.NewModel(cfg)
+	model.WatchPalette(colorsStamp)
 	if managed {
 		session, err := desktop.Start()
 		if err != nil {

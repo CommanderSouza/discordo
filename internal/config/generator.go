@@ -36,6 +36,10 @@ func structFields(value reflect.Value) []field {
 	structType := value.Type()
 	for index := range structType.NumField() {
 		structField := structType.Field(index)
+		// Fields that are not read from the file, such as where it was read from, are not options.
+		if !structField.IsExported() || structField.Tag.Get("toml") == "-" {
+			continue
+		}
 		if structField.Anonymous {
 			fields = append(fields, structFields(value.Field(index))...)
 			continue

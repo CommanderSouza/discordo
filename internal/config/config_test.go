@@ -9,6 +9,8 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/ayn2op/discordo/internal/consts"
+	"github.com/ayn2op/discordo/internal/palette"
+	"github.com/gdamore/tcell/v3/color"
 )
 
 func TestDefaultPath(t *testing.T) {
@@ -102,6 +104,7 @@ func TestLoad(t *testing.T) {
 
 		defCfg := Default()
 		defCfg.applyDefaults()
+		defCfg.path = path
 
 		if !reflect.DeepEqual(defCfg, *cfg) {
 			t.Fatalf("got = %+v, want = %+v", *cfg, defCfg)
@@ -149,5 +152,43 @@ func TestMIMETypesHas(t *testing.T) {
 				t.Fatalf("Has(%q) = %v, want %v", tt.mediaType, got, tt.wantAllowed)
 			}
 		})
+	}
+}
+
+func TestApplyPaletteKeepsTheStylesOfTheFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[theme.messages_list]\nauthor_style = { foreground = \"red\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := palette.Parse([]byte("[colors]\nsurface = \"#1a1b26\"\non_surface = \"#c0caf5\"\nprimary = \"#7aa2f7\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ApplyPalette(p); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Palette != p {
+		t.Fatal("the palette was not kept")
+	}
+	if got := cfg.Theme.MessagesList.AuthorStyle.GetForeground(); got != color.Red {
+		t.Fatalf("the author style of the file was lost: %v", got)
+	}
+	if got := cfg.Theme.Title.ActiveStyle.GetForeground(); got != palette.Color(0x7aa2f7) {
+		t.Fatalf("the active title should take the primary color: %v", got)
+	}
+
+	if err := cfg.ApplyPalette(nil); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Palette != nil || cfg.Theme.Title.ActiveStyle.GetForeground() != color.Blue {
+		t.Fatal("without a palette the ANSI theme should come back")
+	}
+	if got := cfg.Theme.MessagesList.AuthorStyle.GetForeground(); got != color.Red {
+		t.Fatalf("the author style of the file was lost: %v", got)
 	}
 }

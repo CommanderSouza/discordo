@@ -4,6 +4,7 @@ import (
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/consts"
 	"github.com/ayn2op/discordo/internal/desktop"
+	"github.com/ayn2op/discordo/internal/palette"
 	"github.com/ayn2op/discordo/internal/ui"
 	"github.com/ayn2op/discordo/internal/ui/chat"
 	"github.com/ayn2op/discordo/internal/ui/login"
@@ -50,6 +51,9 @@ type Model struct {
 	desktop         *desktop.Session
 	desktopAttached bool
 	redrawTerminal  func()
+
+	// paletteStamp is the version of the palette file the theme was made from.
+	paletteStamp palette.Stamp
 }
 
 func NewModel(cfg *config.Config) Model {
@@ -143,6 +147,7 @@ func (m Model) Init() tview.Cmd {
 		initClipboard(),
 		getToken(),
 		m.waitDesktop(),
+		m.watchPalette(),
 	}
 }
 
@@ -159,6 +164,8 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		}
 		command := m.updateScreen(msg)
 		return m, cmd.Batch{command, m.waitDesktop()}
+	case paletteMsg:
+		return m, m.applyPalette(msg)
 	case loginMsg:
 		return m, m.showLogin()
 	case tokenMsg:
