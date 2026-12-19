@@ -241,7 +241,7 @@ func Default() Config {
 		Markdown:        MarkdownConfig{Enabled: true, Theme: "monokai"},
 		Help:            HelpConfig{Enabled: true, CompactModifiers: true, Padding: [2]int{1, 1}, Separator: " • "},
 		Picker:          PickerConfig{Width: 80, Height: 25},
-		Timestamps:      Timestamps{Enabled: true, Format: "3:04PM"},
+		Timestamps:      Timestamps{Enabled: true, Format: "3:04 PM"},
 		DateSeparator:   DateSeparator{Enabled: true, Format: "January 2, 2006", Character: "─"},
 		Notifications:   Notifications{Enabled: true, WhenUnfocused: true},
 		TypingIndicator: TypingIndicator{Send: true, Receive: true},

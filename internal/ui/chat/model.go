@@ -273,7 +273,9 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		}
 		title := ui.ChannelToString(msg.Channel, m.cfg.Icons, m.state) + " - " + consts.Name
 		// Not shown again soon.
-		return m, cmd.Batch{m.clearImages(), cmd.SetTitle(title), m.messagesList.SetChannel(&msg.Channel, msg.Messages), membersCmd}
+		messagesCmd := m.messagesList.SetChannel(&msg.Channel, msg.Messages)
+		m.messagesList.MarkUnreadAfter(msg.LastRead)
+		return m, cmd.Batch{m.clearImages(), cmd.SetTitle(title), messagesCmd, membersCmd}
 	case messageslist.Msg:
 		return m, m.updatePane(paneMessagesList, msg)
 	case tview.ResizeMsg:

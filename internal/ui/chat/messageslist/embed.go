@@ -53,11 +53,19 @@ func (m Model) embedViews(message discord.Message, root ast.Node) []tview.Widget
 			barStyle = barStyle.Foreground(tcell.NewHexColor(int32(embed.Color)))
 		}
 
+		// An embed with a background of its own is a card, with a cell of it around the text.
+		background := m.cfg.Theme.MessagesList.Embeds.Style.GetBackground()
+		top, right := 0, 0
+		if background != tcell.ColorDefault {
+			top, right = 1, 1
+		}
 		bar := box.New(messageText(m.renderEmbed(message, lines, lineStyles))).
 			Borders(tview.BordersLeft).
 			BorderSet(tview.BorderSet{Left: embedBar}).
-			BorderStyle(barStyle).
-			Padding(0, 0, embedBarGap, 0).
+			BorderStyle(barStyle.Background(background)).
+			Background(background).
+			Padding(top, top, embedBarGap+right, right).
+			Width(layout.Shrink).
 			Height(layout.Shrink)
 		views = append(views, box.New(bar).Padding(0, 0, embedIndent, 0).Height(layout.Shrink))
 	}

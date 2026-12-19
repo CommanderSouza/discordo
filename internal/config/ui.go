@@ -259,7 +259,7 @@ func defaultUI() UIConfig {
 	left := TitleUIConfig{AlignmentWrapper{tview.HorizontalAlignmentLeft}}
 	plain := BorderSetWrapper{tview.BorderSetPlain()}
 	attachments := AttachmentsUIConfig{
-		ShowLinks:        true,
+		ShowLinks:        false,
 		AllowedMIMETypes: MIMETypes{"image/*", "video/*", "audio/*"},
 		Preview:          true,
 	}
@@ -282,14 +282,14 @@ func defaultUI() UIConfig {
 		},
 		MessagesList: MessagesListUIConfig{
 			Spacing:            1,
-			ReplyIndicator:     ">",
-			ForwardedIndicator: "<",
+			ReplyIndicator:     "╭─",
+			ForwardedIndicator: "↱",
 			ImageProtocol:      "auto",
 			Attachments:        attachments,
 			Avatars:            AvatarsUIConfig{Preview: true, Height: 2},
 			Embeds:             EmbedsUIConfig{Enabled: true},
 			Grouping:           GroupingUIConfig{Enabled: true, Interval: 10 * time.Minute},
-			Reactions:          ReactionsUIConfig{Enabled: true, Separator: " • "},
+			Reactions:          ReactionsUIConfig{Enabled: true, Separator: " "},
 		},
 		Autocomplete: AutocompleteUIConfig{
 			Mentions: SuggestionsUIConfig{Enabled: true, Preview: true},

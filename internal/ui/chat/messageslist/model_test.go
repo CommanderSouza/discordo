@@ -375,9 +375,10 @@ func TestSelectedCallUsesReadableForeground(t *testing.T) {
 	readStyle := func() tcell.Style {
 		screen.Clear()
 		ml.buildItem(index).Draw(screen, tview.Rectangle{Width: 40, Height: 5})
-		letter, style, _ := screen.Get(0, 1)
+		// The call is one line: its icon, then its status.
+		letter, style, _ := screen.Get(2, 0)
 		if letter != "C" {
-			t.Fatalf("expected the status on the second row, got %q", letter)
+			t.Fatalf("expected the status after the icon, got %q", letter)
 		}
 		return style
 	}
@@ -541,26 +542,26 @@ func TestModelReactionsView(t *testing.T) {
 	}
 
 	t.Run("names", func(t *testing.T) {
-		if got := draw(); got != "ok 2 • cat 1" {
+		if got := draw(); got != "ok 2 cat 1" {
 			t.Fatalf("reactions = %q", got)
 		}
 	})
 	t.Run("emoji image", func(t *testing.T) {
 		ml.images = map[discord.URL]tviewimage.Widget{emojis.URLFromID(custom.ID): tviewimage.New(image.NewAlpha(image.Rect(0, 0, 2, 2))).Width(2)}
 		// The blank image takes two cells before the count.
-		if got := draw(); got != "ok 2 •    1" {
+		if got := draw(); got != "ok 2    1" {
 			t.Fatalf("reactions = %q", got)
 		}
 	})
 	t.Run("with name", func(t *testing.T) {
 		ml.cfg.UI.MessagesList.Reactions.ShowEmojiName = true
-		if got := draw(); got != "ok 2 •    cat 1" {
+		if got := draw(); got != "ok 2    cat 1" {
 			t.Fatalf("reactions = %q", got)
 		}
 	})
 	t.Run("with colons", func(t *testing.T) {
 		ml.cfg.UI.MessagesList.Reactions.ColonsAroundName = true
-		if got := draw(); got != "ok 2 •    :cat: 1" {
+		if got := draw(); got != "ok 2    :cat: 1" {
 			t.Fatalf("reactions = %q", got)
 		}
 	})

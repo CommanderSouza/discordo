@@ -61,17 +61,20 @@ func (m Model) writeMessage(builder *markdown.Builder, message discord.Message, 
 			m.drawDefaultMessage(builder, message, root, baseStyle, grouped)
 		}
 	case discord.GuildMemberJoinMessage:
-		m.drawLayout(builder, message, baseStyle, false, func() { builder.Write("joined the server.", baseStyle) })
+		m.drawSystemMessage(builder, message, "→", "joined the server.")
 	case discord.CallMessage:
 		label := "Call started"
 		if message.Call.EndedTimestamp != nil {
 			label = "Call ended"
 		}
-		m.drawLayout(builder, message, baseStyle, false, func() { builder.Write(label, baseStyle.Dim(true)) })
+		style := tview.MergeStyle(baseStyle, m.cfg.Theme.MessagesList.SystemStyle.Style)
+		builder.Write("☏ "+label+" · ", style)
+		m.drawAuthor(builder, message, style)
+		m.writeSystemTime(builder, message, style)
 	case discord.InlinedReplyMessage:
 		m.drawDefaultMessage(builder, message, root, baseStyle, false)
 	case discord.ChannelPinnedMessage:
-		drawPinnedMessage(builder, message, baseStyle)
+		m.drawSystemMessage(builder, message, "⚑", "pinned a message to this channel.")
 	default:
 		m.drawLayout(builder, message, baseStyle, false, nil)
 	}
@@ -84,7 +87,7 @@ func (m Model) reactionsView(reactions []discord.Reaction) tview.Widget {
 	}
 
 	theme, cfg := m.cfg.Theme.MessagesList, m.cfg.UI.MessagesList.Reactions
-	separatorStyle := tview.MergeStyle(theme.MessageStyle.Style, theme.ReactionStyle.Style)
+	separatorStyle := theme.MessageStyle.Style
 	chips := make([]tview.Widget, len(reactions))
 	for index, reaction := range reactions {
 		style := theme.ReactionStyle.Style
@@ -93,9 +96,14 @@ func (m Model) reactionsView(reactions []discord.Reaction) tview.Widget {
 		}
 
 		style = tview.MergeStyle(theme.MessageStyle.Style, style)
+		// A reaction with a background of its own is a chip, with a cell of it on either side.
+		pad := ""
+		if style.GetBackground() != tcell.ColorDefault {
+			pad = " "
+		}
 
 		emoji, hasImage := m.images[emojis.URLFromID(reaction.Emoji.ID)]
-		spans := []text.Span{{Text: m.reactionLabel(reaction, hasImage), Style: style}}
+		spans := []text.Span{{Text: m.reactionLabel(reaction, hasImage) + pad, Style: style}}
 		// Each reaction but the last ends with the separator, so a line never starts with one.
 		if index < len(reactions)-1 {
 			spans = append(spans, text.Span{Text: cfg.Separator, Style: separatorStyle})
@@ -104,6 +112,9 @@ func (m Model) reactionsView(reactions []discord.Reaction) tview.Widget {
 		var chip tview.Widget = text.Rich(spans...)
 		if hasImage {
 			chip = row.New(emoji, chip).Spacing(1).Width(layout.Shrink).Height(layout.Shrink)
+		}
+		if pad != "" {
+			chip = row.New(text.New(pad).Style(style), chip).Width(layout.Shrink).Height(layout.Shrink)
 		}
 		chips[index] = chip
 	}
@@ -143,8 +154,13 @@ func (m Model) drawLayout(builder *markdown.Builder, message discord.Message, ba
 	m.drawCozy(builder, message, baseStyle, grouped, content)
 }
 
+// timestampStyle returns the style of timestamps and "(edited)" over baseStyle.
+func (m Model) timestampStyle(baseStyle tview.Style) tview.Style {
+	return tview.MergeStyle(baseStyle, m.cfg.Theme.MessagesList.TimestampStyle.Style)
+}
+
 func (m Model) drawCompact(builder *markdown.Builder, message discord.Message, baseStyle tview.Style, grouped bool, content func()) {
-	dimStyle := baseStyle.Dim(true)
+	dimStyle := m.timestampStyle(baseStyle)
 	if m.cfg.Timestamps.Enabled {
 		builder.Write(m.formatTimestamp(message.Timestamp), dimStyle)
 		builder.Write(" ", baseStyle)
@@ -167,7 +183,7 @@ func (m Model) drawCompact(builder *markdown.Builder, message discord.Message, b
 }
 
 func (m Model) drawCozy(builder *markdown.Builder, message discord.Message, baseStyle tview.Style, grouped bool, content func()) {
-	dimStyle := baseStyle.Dim(true)
+	dimStyle := m.timestampStyle(baseStyle)
 	if grouped {
 		if content != nil {
 			content()
@@ -197,14 +213,21 @@ func (m Model) drawCozy(builder *markdown.Builder, message discord.Message, base
 }
 
 func (m Model) drawAuthor(builder *markdown.Builder, message discord.Message, baseStyle tview.Style) {
-	name := message.Author.DisplayOrUsername()
+	builder.Write(m.authorName(message), m.authorStyle(message, baseStyle))
+}
+
+// authorName returns the name of the author of message: their nickname in the guild, or else their display name.
+func (m Model) authorName(message discord.Message) string {
+	if member := m.memberForMessage(message); member != nil && member.Nick != "" {
+		return member.Nick
+	}
+	return message.Author.DisplayOrUsername()
+}
+
+// authorStyle returns the style of the name of the author of message, in the color of their highest colored role.
+func (m Model) authorStyle(message discord.Message, baseStyle tview.Style) tview.Style {
 	style := tview.MergeStyle(baseStyle, m.cfg.Theme.MessagesList.AuthorStyle.Style).Bold(true)
-
 	if member := m.memberForMessage(message); member != nil {
-		if member.Nick != "" {
-			name = member.Nick
-		}
-
 		color, ok := state.MemberColor(member, func(id discord.RoleID) *discord.Role {
 			role, _ := m.state.Cabinet.Role(message.GuildID, id)
 			return role
@@ -213,8 +236,7 @@ func (m Model) drawAuthor(builder *markdown.Builder, message discord.Message, ba
 			style = style.Foreground(tcell.NewHexColor(int32(color)))
 		}
 	}
-
-	builder.Write(name, style)
+	return style
 }
 
 func (m Model) memberForMessage(message discord.Message) *discord.Member {
@@ -304,17 +326,37 @@ func (m Model) drawDefaultMessage(builder *markdown.Builder, message discord.Mes
 		return
 	}
 
+	sizeStyle := m.timestampStyle(baseStyle)
 	for _, attachment := range message.Attachments {
 		builder.NewLine()
-		if !m.cfg.UI.MessagesList.Attachments.ShowLinks {
-			builder.Write(attachment.Filename, attachmentStyle)
-			continue
+		// The name links to the file in terminals that follow links, such as kitty.
+		builder.Write(attachmentIcon+" ", attachmentStyle)
+		builder.Write(attachment.Filename, attachmentStyle.Url(attachment.URL))
+		if attachment.Size > 0 {
+			builder.Write("  "+humanSize(attachment.Size), sizeStyle)
 		}
-
-		builder.Write(attachment.Filename+":", attachmentStyle)
-		builder.NewLine()
-		builder.Write(attachment.URL, attachmentStyle.Url(attachment.URL))
+		if m.cfg.UI.MessagesList.Attachments.ShowLinks {
+			builder.NewLine()
+			builder.Write(attachment.URL, attachmentStyle.Url(attachment.URL))
+		}
 	}
+}
+
+// attachmentIcon goes before the name of an attachment.
+const attachmentIcon = "▤"
+
+// humanSize returns size in bytes as Discord writes it, such as "1.8 KB".
+func humanSize(size uint64) string {
+	const unit = 1024
+	if size < unit {
+		return strconv.FormatUint(size, 10) + " B"
+	}
+	value, prefix := float64(size)/unit, 0
+	for value >= unit && prefix < 3 {
+		value /= unit
+		prefix++
+	}
+	return strconv.FormatFloat(value, 'f', 1, 64) + " " + string("KMGT"[prefix]) + "B"
 }
 
 func (m Model) drawForwardedMessage(builder *markdown.Builder, message discord.Message, baseStyle tview.Style, grouped bool) {
@@ -329,23 +371,50 @@ func (m Model) drawForwardedMessage(builder *markdown.Builder, message discord.M
 	})
 }
 
+// drawReply writes the line above a reply: the reply indicator, then who wrote what it replies to and the start of it.
 func (m Model) drawReply(builder *markdown.Builder, message discord.Message, baseStyle tview.Style) {
-	dimStyle := baseStyle.Dim(true)
-	builder.Write(m.cfg.UI.MessagesList.ReplyIndicator, dimStyle)
+	replyStyle := tview.MergeStyle(baseStyle, m.cfg.Theme.MessagesList.ReplyStyle.Style)
+	builder.Write(m.cfg.UI.MessagesList.ReplyIndicator, replyStyle)
 	builder.Write(" ", baseStyle)
 
-	if ref := message.ReferencedMessage; ref != nil {
-		ref.GuildID = message.GuildID
-		m.drawAuthor(builder, *ref, dimStyle)
-		builder.Write(" ", baseStyle)
-		m.drawContent(builder, *ref, nil, dimStyle)
-	} else {
-		builder.Write("Original message was deleted", dimStyle)
+	ref := message.ReferencedMessage
+	if ref == nil {
+		builder.Write("Original message was deleted", replyStyle.Italic(true))
+		return
+	}
+
+	ref.GuildID = message.GuildID
+	builder.Write("@", m.authorStyle(*ref, replyStyle))
+	m.drawAuthor(builder, *ref, replyStyle)
+	builder.Write(" ", baseStyle)
+	switch {
+	case ref.Content != "":
+		// The reply line keeps to one row: what was replied to is cut at its first line.
+		content, _, _ := strings.Cut(ref.Content, "\n")
+		quoted := *ref
+		quoted.Content = content
+		m.drawContent(builder, quoted, nil, replyStyle)
+	case len(ref.Attachments) > 0:
+		builder.Write(attachmentIcon+" "+ref.Attachments[0].Filename, replyStyle.Italic(true))
+	default:
+		builder.Write("Click to see the message", replyStyle.Italic(true))
 	}
 }
 
-func drawPinnedMessage(builder *markdown.Builder, message discord.Message, baseStyle tview.Style) {
-	builder.Write(message.Author.DisplayOrUsername()+" pinned a message.", baseStyle)
+// drawSystemMessage writes a message Discord writes itself: an icon, who it is about, and what happened.
+func (m Model) drawSystemMessage(builder *markdown.Builder, message discord.Message, icon, what string) {
+	style := tview.MergeStyle(m.cfg.Theme.MessagesList.MessageStyle.Style, m.cfg.Theme.MessagesList.SystemStyle.Style)
+	builder.Write(icon+" ", style)
+	m.drawAuthor(builder, message, style)
+	builder.Write(" "+what, style)
+	m.writeSystemTime(builder, message, style)
+}
+
+// writeSystemTime writes when a message Discord wrote itself was sent, after it.
+func (m Model) writeSystemTime(builder *markdown.Builder, message discord.Message, style tview.Style) {
+	if m.cfg.Timestamps.Enabled {
+		builder.Write("  "+m.formatTimestamp(message.Timestamp), m.timestampStyle(style))
+	}
 }
 
 // parse returns the parsed markdown of the content of message, with its mentions resolved from the state.

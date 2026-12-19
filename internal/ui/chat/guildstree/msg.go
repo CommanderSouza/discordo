@@ -24,6 +24,8 @@ type selectedMsg struct {
 type ChannelLoadedMsg struct {
 	Channel  discord.Channel
 	Messages []discord.Message
+	// LastRead is the last message read in the channel before it was opened, or 0 if that is not known.
+	LastRead discord.MessageID
 }
 
 type NavigateMsg struct{ ChannelID discord.ChannelID }
@@ -137,10 +139,15 @@ func loadChannel(state *ningen.State, limit uint, channel discord.Channel) tview
 			return nil
 		}
 
+		// What was read is taken before the channel is marked read, to show where the unread messages start.
+		var lastRead discord.MessageID
+		if readState := state.ReadState.ReadState(channel.ID); readState != nil {
+			lastRead = readState.LastMessageID
+		}
 		if lastMessageID := state.LastMessage(channel.ID); lastMessageID.IsValid() {
 			go state.ReadState.MarkRead(channel.ID, lastMessageID)
 		}
 
-		return ChannelLoadedMsg{Channel: channel, Messages: messages}
+		return ChannelLoadedMsg{Channel: channel, Messages: messages, LastRead: lastRead}
 	})
 }

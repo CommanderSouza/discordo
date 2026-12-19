@@ -2,6 +2,7 @@ package messageslist
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ayn2op/arikawa/v3/discord"
@@ -33,7 +34,7 @@ type messageItem struct {
 	// view is the message as drawn, keeping its wrapped text, or nil until it is shown and after what it shows changes.
 	view         tview.Widget
 	viewSelected bool
-	// separator is the line with the date of the message after it, or nil for a message.
+	// separator is the line with the date of the message after it, or the line over the first unread message, or nil for a message.
 	separator tview.Widget
 	// grouped reports whether the message is drawn without a header, under that of the message before it.
 	grouped bool
@@ -65,6 +66,8 @@ type Model struct {
 	voiceStatus voice.PlayerStatus
 	// seeking reports whether the waveform of the voice message is dragged, which is sought once it is let go of.
 	seeking bool
+	// unreadAfter is the last message read before the channel was opened: a line goes over the first message after it.
+	unreadAfter discord.MessageID
 }
 
 func NewModel(cfg *config.Config, state *ningen.State) Model {
@@ -99,16 +102,22 @@ func (m *Model) SetAvatarWidth(width int) {
 	}
 }
 
-// title returns the selected channel and its topic, or "Messages" when none is selected.
-func (m Model) title() string {
+// title returns the selected channel and, quieter, its topic on its first line, or "Messages" when none is selected.
+func (m Model) title() tview.Widget {
+	theme := m.cfg.Theme
+	style := theme.Title.NormalStyle.Style
+	if m.focused {
+		style = theme.Title.ActiveStyle.Style
+	}
 	if m.channel == nil {
-		return "Messages"
+		return text.New("Messages").Style(style).Wrapping(text.WrappingNone)
 	}
-	title := ui.ChannelToString(*m.channel, m.cfg.Icons, m.state)
-	if topic := m.channel.Topic; topic != "" {
-		title += " - " + topic
+
+	spans := []text.Span{{Text: ui.ChannelToString(*m.channel, m.cfg.Icons, m.state), Style: style}}
+	if topic, _, _ := strings.Cut(m.channel.Topic, "\n"); topic != "" {
+		spans = append(spans, text.Span{Text: "  " + topic, Style: theme.Footer.NormalStyle.Style})
 	}
-	return title
+	return text.Rich(spans...).Wrapping(text.WrappingNone)
 }
 
 func (m Model) listView() viewport.Widget {
@@ -159,6 +168,13 @@ func (m *Model) SetChannel(channel *discord.Channel, messages []discord.Message)
 	return m.LoadImages()
 }
 
+// MarkUnreadAfter draws a line over the first message after lastRead that someone else wrote, as where the messages
+// you have not read start. A lastRead of 0 draws none.
+func (m *Model) MarkUnreadAfter(lastRead discord.MessageID) {
+	m.unreadAfter = lastRead
+	m.rebuildItems()
+}
+
 // ShowNewest clears the selection and scrolls to the newest message, which then stays in view as messages arrive until the user scrolls up.
 func (m *Model) ShowNewest() {
 	m.clearSelection()
@@ -203,6 +219,7 @@ func (m *Model) clearViews() {
 
 func (m *Model) reset() {
 	m.items = nil
+	m.unreadAfter = 0
 	m.cursor, m.target = -1, -1
 	m.scrollState = viewport.ScrollState{}
 	m.scrollState.ScrollToEnd()
@@ -310,24 +327,92 @@ func (m Model) itemView(item *messageItem, selected bool) tview.Widget {
 	}
 
 	var view tview.Widget = body
+	gutter := 0
 	if m.showsAvatar(message.Author) {
-		// The avatar's column is left empty before it is requested, if it fails to load, and under the avatar of a group, so the text does not shift.
-		var gutter tview.Widget = spacer.New().Width(layout.Fixed(m.avatarWidth))
-		if avatar, ok := m.images[avatarURL(message.Author)]; ok && !item.grouped {
-			if width, _ := avatar.Size(); width != layout.Fixed(0) {
-				gutter = avatar
+		// The avatar's column holds the author's initial before the avatar loads and if it fails to, and is empty under the avatar of a group, so the text does not shift.
+		var avatar tview.Widget = spacer.New().Width(layout.Fixed(m.avatarWidth))
+		if !item.grouped {
+			avatar = m.initialView(*message)
+			if image, ok := m.images[avatarURL(message.Author)]; ok {
+				if width, _ := image.Size(); width != layout.Fixed(0) {
+					avatar = image
+				}
 			}
 		}
-		view = row.New(gutter, body).Spacing(1).Height(layout.Shrink)
+		view = row.New(avatar, body).Spacing(1).Height(layout.Shrink)
+		gutter = m.avatarWidth + 1
 	}
 
 	if message.Type == discord.InlinedReplyMessage && !m.blocked(message.Author) {
 		builder := new(markdown.Builder)
 		m.drawReply(builder, *message, style)
-		view = column.New(m.itemText(builder.Finish(), selected), view).Height(layout.Shrink)
+		// The reply line starts in the middle of the avatar's column and keeps to one row.
+		indent := max(gutter/2, 0)
+		reply := text.Rich(builder.Finish()...).Wrapping(text.WrappingNone).Width(layout.Fill)
+		view = column.New(row.New(spacer.New().Width(layout.Fixed(indent)), reply).Height(layout.Fixed(1)), view).Height(layout.Shrink)
+	}
+
+	if m.mentionsMe(*message) && !m.blocked(message.Author) {
+		// A message that mentions you has a bar down its left and its own background, as in Discord.
+		mentioned := m.cfg.Theme.MessagesList.MentionedStyle.Style
+		view = box.New(view).
+			Borders(tview.BordersLeft).
+			BorderSet(tview.BorderSet{Left: mentionBar}).
+			BorderStyle(tcell.StyleDefault.Foreground(mentioned.GetForeground()).Background(mentioned.GetBackground())).
+			Background(mentioned.GetBackground()).
+			Height(layout.Shrink)
 	}
 
 	return view
+}
+
+// mentionBar is drawn down the left of a message that mentions you.
+const mentionBar = "▎"
+
+// mentionsMe reports whether message mentions you: by name, by a role you have, or with @everyone.
+func (m Model) mentionsMe(message discord.Message) bool {
+	me, err := m.state.Cabinet.Me()
+	if err != nil || message.Author.ID == me.ID {
+		return false
+	}
+	if message.MentionEveryone {
+		return true
+	}
+	for _, user := range message.Mentions {
+		if user.ID == me.ID {
+			return true
+		}
+	}
+	if len(message.MentionRoleIDs) == 0 || !message.GuildID.IsValid() {
+		return false
+	}
+	member, err := m.state.Cabinet.Member(message.GuildID, me.ID)
+	if err != nil {
+		return false
+	}
+	for _, role := range message.MentionRoleIDs {
+		if slices.Contains(member.RoleIDs, role) {
+			return true
+		}
+	}
+	return false
+}
+
+// initialView returns the first letter of the author's name, in the author's color, on a tile as big as an avatar.
+func (m Model) initialView(message discord.Message) tview.Widget {
+	height := int(m.cfg.UI.MessagesList.Avatars.Height)
+	if m.avatarWidth < 2 || height < 1 {
+		return spacer.New().Width(layout.Fixed(m.avatarWidth))
+	}
+
+	style := m.authorStyle(message, m.cfg.Theme.MessagesList.MessageStyle.Style)
+	style = style.Background(m.cfg.Theme.MessagesList.ReactionStyle.GetBackground())
+	initial := strings.ToUpper(string([]rune(m.authorName(message) + "?")[0]))
+	return box.New(text.New(initial).Style(style).AlignX(tview.HorizontalAlignmentCenter).Wrapping(text.WrappingNone)).
+		Background(style.GetBackground()).
+		Padding((height-1)/2, 0, 0, 0).
+		Width(layout.Fixed(m.avatarWidth)).
+		Height(layout.Fixed(height))
 }
 
 func (m Model) itemText(spans []text.Span, selected bool) tview.Widget {
@@ -355,27 +440,51 @@ func (m Model) shouldGroup(previous *discord.Message, message discord.Message) b
 		message.Timestamp.Time().Sub(previous.Timestamp.Time()) <= cfg.Interval
 }
 
-// separatorDatePadding is on either side of the date on its separator line.
-const separatorDatePadding = " "
-
-// separatorView returns the line with the date of message in the middle of it. It is made once, when the separator is added, as the list builds every item each time it is laid out.
+// separatorView returns the line with the day of message in the middle of it. It is made once, when the separator is added, as the list builds every item each time it is laid out.
 func (m Model) separatorView(message discord.Message) tview.Widget {
-	date := message.Timestamp.Time().In(time.Local).Format(m.cfg.DateSeparator.Format)
-	style := m.cfg.Theme.MessagesList.DateStyle.Style
+	label := dayLabel(message.Timestamp.Time().In(time.Local), time.Now(), m.cfg.DateSeparator.Format)
+	return m.lineView(label, m.cfg.Theme.Border.NormalStyle.Style, m.cfg.Theme.MessagesList.DateStyle.Style, tview.HorizontalAlignmentCenter)
+}
+
+// unreadSeparatorView returns the line over the first message you have not read.
+func (m Model) unreadSeparatorView() tview.Widget {
+	style := m.cfg.Theme.MessagesList.UnreadSeparatorStyle.Style
+	return m.lineView("NEW", style, style.Bold(true), tview.HorizontalAlignmentRight)
+}
+
+// lineView returns a line of the separator character in lineStyle with label on it in labelStyle, a cell of space on either side.
+func (m Model) lineView(label string, lineStyle, labelStyle tview.Style, align tview.HorizontalAlignment) tview.Widget {
 	return box.New(spacer.New()).
 		Borders(tview.BordersTop).
 		BorderSet(tview.BorderSet{Top: m.cfg.DateSeparator.Character}).
-		BorderStyle(style.Dim(true)).
-		// The separator is kept, so its date is laid out once.
-		Title(text.New(separatorDatePadding + date + separatorDatePadding).Style(style).Wrapping(text.WrappingNone).Paragraph(new(text.Paragraph))).
+		BorderStyle(lineStyle).
+		// The separator is kept, so its label is laid out once.
+		Title(text.New(" " + label + " ").Style(labelStyle).Wrapping(text.WrappingNone).Paragraph(new(text.Paragraph))).
+		TitleAlignment(align).
 		Height(layout.Fixed(1))
 }
 
-// rebuildItems replaces date separators and groups while retaining message views and selection.
+// dayLabel returns "Today" or "Yesterday" for day as of now, or else day written in format.
+func dayLabel(day, now time.Time, format string) string {
+	switch {
+	case sameDay(day, now):
+		return "Today"
+	case sameDay(day, now.AddDate(0, 0, -1)):
+		return "Yesterday"
+	}
+	return day.Format(format)
+}
+
+func sameDay(a, b time.Time) bool {
+	return a.Year() == b.Year() && a.YearDay() == b.YearDay()
+}
+
+// rebuildItems replaces date and unread separators and groups while retaining message views and selection.
 func (m *Model) rebuildItems() {
 	items := make([]messageItem, 0, len(m.items))
 	cursor, target := -1, -1
 	var previous *discord.Message
+	unreadShown := false
 	for index, item := range m.items {
 		if item.separator != nil {
 			continue
@@ -384,6 +493,10 @@ func (m *Model) rebuildItems() {
 		separator := m.shouldSeparate(previous, item.message)
 		if separator {
 			items = append(items, messageItem{separator: m.separatorView(item.message)})
+		}
+		if !unreadShown && m.isUnread(item.message) {
+			unreadShown, separator = true, true
+			items = append(items, messageItem{separator: m.unreadSeparatorView()})
 		}
 		// A message that joins or leaves a group is drawn again, with or without its header.
 		if grouped := !separator && m.shouldGroup(previous, item.message); grouped != item.grouped {
@@ -404,6 +517,11 @@ func (m *Model) rebuildItems() {
 	m.items = items
 	// The selected and target messages only move with the separators, so they are not scrolled to.
 	m.cursor, m.target = cursor, target
+}
+
+// isUnread reports whether message came after the last one read when the channel was opened and is not your own.
+func (m Model) isUnread(message discord.Message) bool {
+	return m.unreadAfter.IsValid() && message.ID > m.unreadAfter && !ui.IsMe(m.state, message.Author.ID)
 }
 
 // shouldSeparate reports whether a date separator goes before message, as it is the first (previous is nil) or starts a new day.
@@ -696,6 +814,6 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 
 func (m Model) View() tview.Widget {
 	return ui.Box(m.listView(), m.cfg, m.focused).
-		Title(ui.Label(m.title(), m.cfg.Theme.Title, m.focused)).
+		Title(m.title()).
 		Footer(ui.Label(m.footer, m.cfg.Theme.Footer, m.focused))
 }
