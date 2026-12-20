@@ -1,7 +1,6 @@
 package root
 
 import (
-	"io"
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/consts"
 	"github.com/ayn2op/discordo/internal/desktop"
@@ -23,6 +22,7 @@ import (
 	"github.com/ayn2op/tview/layout"
 	"github.com/ayn2op/tview/stack"
 	"github.com/gdamore/tcell/v3"
+	"io"
 )
 
 // screen is what is shown above help.
