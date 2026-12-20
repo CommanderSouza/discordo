@@ -27,6 +27,7 @@ func New(
 	keybinds config.TreeKeybinds,
 	focused bool,
 	onChange, onSelect func(*tree.Node) tview.Msg,
+	spacing func(*tree.Node) int,
 ) ui.Frame {
 	set := cfg.UI.Border.NormalSet.BorderSet
 	if focused {
@@ -39,6 +40,7 @@ func New(
 			Collapsed: cfg.Sidebar.Markers.Collapsed,
 			Leaf:      cfg.Sidebar.Markers.Leaf,
 		}).
+		Spacing(spacing).
 		Graphics(graphics).
 		GraphicsSet(set).
 		GraphicsStyle(tcell.StyleDefault.Foreground(tcell.GetColor(theme.GraphicsColor))).

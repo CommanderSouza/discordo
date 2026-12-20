@@ -1,6 +1,7 @@
 package root
 
 import (
+	"io"
 	"log/slog"
 	"time"
 
@@ -20,9 +21,11 @@ type paletteMsg struct {
 	stamp   palette.Stamp
 }
 
-// WatchPalette follows the palette file of stamp, which the configuration's theme was made from.
-func (m *Model) WatchPalette(stamp palette.Stamp) {
+// WatchPalette follows the palette file of stamp, which the configuration's theme was made from. The terminal's own
+// colors are set to the palette's through terminal, if it is not nil, each time the palette changes.
+func (m *Model) WatchPalette(stamp palette.Stamp, terminal io.Writer) {
 	m.paletteStamp = stamp
+	m.terminal = terminal
 }
 
 // watchPalette waits for the palette file to change and reads it again.
@@ -52,6 +55,9 @@ func (m *Model) applyPalette(msg paletteMsg) tview.Cmd {
 	m.paletteStamp = msg.stamp
 	if err := m.cfg.ApplyPalette(msg.palette); err != nil {
 		slog.Error("failed to apply palette", "err", err)
+	}
+	if m.terminal != nil {
+		_, _ = io.WriteString(m.terminal, palette.SetTerminal(msg.palette))
 	}
 	return cmd.Batch{m.updateScreen(ui.ThemeChangedMsg{}), m.watchPalette()}
 }

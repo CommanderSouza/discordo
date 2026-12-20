@@ -376,6 +376,7 @@ func (m Model) View() tview.Widget {
 		m.focused,
 		onChange,
 		onSelect,
+		nil,
 	).
 		Title(ui.Label("Members", m.cfg.Theme.Title, m.focused))
 }

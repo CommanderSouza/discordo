@@ -14,10 +14,13 @@ Kitty launcher that keeps Discordo in the tray.
   rewrites it, so a new wallpaper or color scheme reaches the chat without a
   restart. Turn on the **Luciole** template in Noctalia's app theming if the file
   is missing. Set `DISCORDO_PALETTE` to follow another file in the same format.
+  While it runs Discordo also sets the terminal's default background, text and
+  cursor colors to the palette's (and restores them on exit), so no cell shows a
+  different grey than the surfaces next to it, as in WhatsTUI.
   Without a palette Discordo uses the terminal's ANSI colors. Styles set under
   `[theme]` in `config.toml` always win over the palette.
 - **Panes:** the server rail, the channels of the open server (with your name
-  and status at the bottom), the chat, and the optional members pane sit side by
+  and status at the bottom; one blank row sits above each category), the chat, and the optional members pane sit side by
   side with a line between them. The rule under a pane's header takes the
   accent color while that pane has the keyboard. Set `ui.border.enabled = true`
   to draw every pane in a box as before.

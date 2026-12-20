@@ -67,6 +67,16 @@ func Mix(a, b uint32, t float64) uint32 {
 	return channel(16) | channel(8) | channel(0)
 }
 
+// SetTerminal returns the escape sequences that make the terminal's default background, text and cursor those of p, so
+// every cell Discordo leaves unpainted matches the surfaces it paints (a translucent or differently colored terminal
+// background would otherwise show next to them), or that restore the terminal's own colors if p is nil.
+func SetTerminal(p *Palette) string {
+	if p == nil {
+		return "\x1b]110\x1b\\\x1b]111\x1b\\\x1b]112\x1b\\"
+	}
+	return fmt.Sprintf("\x1b]10;#%06x\x1b\\\x1b]11;#%06x\x1b\\\x1b]12;#%06x\x1b\\", p.OnSurface, p.Surface, p.Primary)
+}
+
 // Path returns the palette file to follow: the one named by DISCORDO_PALETTE, or Noctalia's Luciole palette.
 func Path() string {
 	if path := os.Getenv(EnvPath); path != "" {

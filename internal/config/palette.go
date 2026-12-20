@@ -65,7 +65,7 @@ func paletteTheme(p *palette.Palette) ThemeConfig {
 			ReactionStyle:        Style{fg.Background(c(p.SurfaceContainerHigh))},
 			OwnReactionStyle:     Style{plain.Foreground(c(p.OnPrimaryContainer)).Background(c(p.PrimaryContainer)).Bold(true)},
 			MessageStyle:         Style{fg},
-			DateStyle:            Style{muted.Background(c(p.SurfaceContainer))},
+			DateStyle:            Style{muted.Background(c(p.SurfaceContainerLow))},
 			SelectedMessageStyle: Style{plain.Background(c(p.SurfaceContainerHigh))},
 			TimestampStyle:       Style{muted},
 			ReplyStyle:           Style{muted},

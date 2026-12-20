@@ -158,3 +158,29 @@ func TestModelRefreshReadState(t *testing.T) {
 		}
 	})
 }
+
+func TestCategorySpacing(t *testing.T) {
+	s := ningen.FromState(state.NewWithStore("", defaultstore.New()))
+	category := discord.Channel{ID: 1, GuildID: 9, Type: discord.GuildCategory, Name: "text"}
+	text := discord.Channel{ID: 2, GuildID: 9, Type: discord.GuildText, Name: "general", ParentID: 1}
+	for _, channel := range []discord.Channel{category, text} {
+		if err := s.ChannelSet(&channel, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Default()
+	m := NewModel(&cfg, s)
+
+	for _, test := range []struct {
+		node *tree.Node
+		want int
+	}{
+		{tree.NewNode("text").SetReference(category.ID), 1},
+		{tree.NewNode("general").SetReference(text.ID), 0},
+		{tree.NewNode("Direct Messages"), 0},
+	} {
+		if got := m.categorySpacing(test.node); got != test.want {
+			t.Errorf("categorySpacing(%q) = %d, want %d", test.node.Spans()[0].Text, got, test.want)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package cmd
 import (
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 
@@ -76,7 +77,11 @@ func Run() error {
 	}
 
 	model := root.NewModel(cfg)
-	model.WatchPalette(colorsStamp)
+	// The terminal's default colors follow the palette while Discordo runs, so the cells it leaves unpainted match
+	// the surfaces it paints, as in WhatsTUI. They go back to the terminal's own on exit.
+	_, _ = io.WriteString(os.Stdout, palette.SetTerminal(colors))
+	defer func() { _, _ = io.WriteString(os.Stdout, palette.SetTerminal(nil)) }()
+	model.WatchPalette(colorsStamp, os.Stdout)
 	if managed {
 		session, err := desktop.Start()
 		if err != nil {

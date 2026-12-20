@@ -991,10 +991,20 @@ func (m Model) View() tview.Widget {
 		m.focused,
 		onChange,
 		onSelect,
+		m.categorySpacing,
 	).
 		Title(ui.Label(title, m.cfg.Theme.Title, m.focused)).
 		Footer(m.footerView()).
 		FooterRule(true)
+}
+
+// categorySpacing returns the empty rows above node: one above each category, so the groups of channels read apart.
+func (m Model) categorySpacing(node *tree.Node) int {
+	channelID, _ := node.Reference().(discord.ChannelID)
+	if channel, err := m.state.Cabinet.Channel(channelID); err == nil && channel.Type == discord.GuildCategory {
+		return 1
+	}
+	return 0
 }
 
 // footerView returns your status, or the voice channel you are in, with the toggle for hidden channels on the right in a guild.

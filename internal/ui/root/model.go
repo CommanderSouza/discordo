@@ -1,6 +1,7 @@
 package root
 
 import (
+	"io"
 	"github.com/ayn2op/discordo/internal/config"
 	"github.com/ayn2op/discordo/internal/consts"
 	"github.com/ayn2op/discordo/internal/desktop"
@@ -54,6 +55,8 @@ type Model struct {
 
 	// paletteStamp is the version of the palette file the theme was made from.
 	paletteStamp palette.Stamp
+	// terminal is where the terminal's default colors are set to the palette's, or nil.
+	terminal io.Writer
 }
 
 func NewModel(cfg *config.Config) Model {

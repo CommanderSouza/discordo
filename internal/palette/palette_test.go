@@ -106,3 +106,14 @@ func TestPathPrefersTheEnvironment(t *testing.T) {
 		t.Fatalf("Path = %q", got)
 	}
 }
+
+func TestSetTerminal(t *testing.T) {
+	p := &Palette{Surface: 0x1a1b26, OnSurface: 0xc0caf5, Primary: 0x7aa2f7}
+	want := "\x1b]10;#c0caf5\x1b\\\x1b]11;#1a1b26\x1b\\\x1b]12;#7aa2f7\x1b\\"
+	if got := SetTerminal(p); got != want {
+		t.Fatalf("SetTerminal = %q, want %q", got, want)
+	}
+	if got := SetTerminal(nil); got != "\x1b]110\x1b\\\x1b]111\x1b\\\x1b]112\x1b\\" {
+		t.Fatalf("SetTerminal(nil) = %q", got)
+	}
+}
