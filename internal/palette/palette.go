@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -75,6 +76,19 @@ func SetTerminal(p *Palette) string {
 		return "\x1b]110\x1b\\\x1b]111\x1b\\\x1b]112\x1b\\"
 	}
 	return fmt.Sprintf("\x1b]10;#%06x\x1b\\\x1b]11;#%06x\x1b\\\x1b]12;#%06x\x1b\\", p.OnSurface, p.Surface, p.Primary)
+}
+
+// trueColorTerms are the terminals that draw 24-bit color whether or not COLORTERM says so. Kitty only sets COLORTERM
+// for what it starts itself, so the desktop session, started by the launcher and run in dtach, goes without it.
+var trueColorTerms = []string{"xterm-kitty", "xterm-ghostty", "foot", "foot-extra", "alacritty", "wezterm", "contour", "rio"}
+
+// EnableTrueColor sets COLORTERM to truecolor if it is unset and TERM names a terminal that draws 24-bit color, before
+// the screen is made. Without it tcell rounds every color to the nearest of the 256 of xterm, which turns the dark
+// surfaces of the palette into plain greys. NO_COLOR and TCELL_TRUECOLOR=disable still win, as tcell reads them after.
+func EnableTrueColor() {
+	if os.Getenv("COLORTERM") == "" && slices.Contains(trueColorTerms, os.Getenv("TERM")) {
+		_ = os.Setenv("COLORTERM", "truecolor")
+	}
 }
 
 // Path returns the palette file to follow: the one named by DISCORDO_PALETTE, or Noctalia's Luciole palette.

@@ -117,3 +117,22 @@ func TestSetTerminal(t *testing.T) {
 		t.Fatalf("SetTerminal(nil) = %q", got)
 	}
 }
+
+func TestEnableTrueColor(t *testing.T) {
+	for _, test := range []struct {
+		term, colorterm, want string
+	}{
+		{"xterm-kitty", "", "truecolor"},
+		{"foot", "", "truecolor"},
+		{"xterm-kitty", "256color", "256color"},
+		{"linux", "", ""},
+		{"xterm-256color", "", ""},
+	} {
+		t.Setenv("TERM", test.term)
+		t.Setenv("COLORTERM", test.colorterm)
+		EnableTrueColor()
+		if got := os.Getenv("COLORTERM"); got != test.want {
+			t.Errorf("TERM=%s COLORTERM=%q: COLORTERM = %q, want %q", test.term, test.colorterm, got, test.want)
+		}
+	}
+}

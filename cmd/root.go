@@ -58,6 +58,7 @@ func Run() error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
+	palette.EnableTrueColor()
 	screen, err := tcell.NewScreen()
 	if err != nil {
 		return fmt.Errorf("failed to create screen: %w", err)

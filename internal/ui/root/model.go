@@ -163,7 +163,10 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		}
 		m.desktopAttached = msg == desktop.Attached
 		if m.desktopAttached {
-			m.redrawTerminal()
+			if m.redrawTerminal != nil {
+				m.redrawTerminal()
+			}
+			m.setTerminalColors()
 		}
 		command := m.updateScreen(msg)
 		return m, cmd.Batch{command, m.waitDesktop()}

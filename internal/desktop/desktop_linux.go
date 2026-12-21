@@ -115,7 +115,9 @@ func (p paths) ensureRunning() error {
 		return err
 	}
 	command := exec.Command("dtach", "-n", p.socket, "-E", "-z", "-r", "winch", exe)
-	command.Env = append(cleanEnv(), managedEnv+"=1", "TERM=xterm-kitty")
+	// The session is shown in Kitty, which draws 24-bit color, but it is started by the launcher, which has no
+	// COLORTERM to say so; without it the palette is rounded to 256 colors.
+	command.Env = append(cleanEnv(), managedEnv+"=1", "TERM=xterm-kitty", "COLORTERM=truecolor")
 	return command.Run()
 }
 

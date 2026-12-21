@@ -16,7 +16,12 @@ Kitty launcher that keeps Discordo in the tray.
   is missing. Set `DISCORDO_PALETTE` to follow another file in the same format.
   While it runs Discordo also sets the terminal's default background, text and
   cursor colors to the palette's (and restores them on exit), so no cell shows a
-  different grey than the surfaces next to it, as in WhatsTUI.
+  different grey than the surfaces next to it, as in WhatsTUI; a new window of
+  the desktop session gets them again. The palette is drawn in 24-bit color:
+  `COLORTERM=truecolor` is set for the desktop session, and for Kitty, Ghostty,
+  foot, Alacritty, WezTerm, Contour and Rio when it is unset, because tcell would
+  otherwise round every color to the nearest of 256 and turn the dark surfaces
+  plain grey. Set `COLORTERM` yourself for another 24-bit terminal.
   Without a palette Discordo uses the terminal's ANSI colors. Styles set under
   `[theme]` in `config.toml` always win over the palette.
 - **Panes:** the server rail, the channels of the open server (with your name

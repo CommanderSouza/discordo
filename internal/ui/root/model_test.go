@@ -1,11 +1,14 @@
 package root
 
 import (
+	"bytes"
 	"github.com/ayn2op/tview/cmd"
 	"path/filepath"
 	"testing"
 
 	"github.com/ayn2op/discordo/internal/config"
+	"github.com/ayn2op/discordo/internal/desktop"
+	"github.com/ayn2op/discordo/internal/palette"
 	"github.com/gdamore/tcell/v3"
 )
 
@@ -94,4 +97,39 @@ func TestModelQuit(t *testing.T) {
 			t.Fatal("Yes did not quit")
 		}
 	})
+}
+
+func TestAttachSetsTheTerminalColorsAgain(t *testing.T) {
+	cfg, err := config.Load(filepath.Join(t.TempDir(), "missing.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := palette.Parse([]byte("[colors]\nsurface = \"#1a1b26\"\non_surface = \"#c0caf5\"\nprimary = \"#7aa2f7\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ApplyPalette(p); err != nil {
+		t.Fatal(err)
+	}
+
+	m := NewModel(cfg)
+	var terminal bytes.Buffer
+	m.WatchPalette(palette.Stamp{}, &terminal)
+	redrawn := false
+	m.redrawTerminal = func() { redrawn = true }
+
+	// A new Kitty window starts with its own colors, so the palette's are sent to it again.
+	m.Update(desktop.Attached)
+	if !redrawn {
+		t.Fatal("the terminal was not redrawn")
+	}
+	if got, want := terminal.String(), palette.SetTerminal(p); got != want {
+		t.Fatalf("terminal got %q, want %q", got, want)
+	}
+
+	terminal.Reset()
+	m.Update(desktop.Detached)
+	if terminal.Len() != 0 {
+		t.Fatalf("a detach wrote %q to the terminal", terminal.String())
+	}
 }

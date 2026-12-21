@@ -56,8 +56,14 @@ func (m *Model) applyPalette(msg paletteMsg) tview.Cmd {
 	if err := m.cfg.ApplyPalette(msg.palette); err != nil {
 		slog.Error("failed to apply palette", "err", err)
 	}
-	if m.terminal != nil {
-		_, _ = io.WriteString(m.terminal, palette.SetTerminal(msg.palette))
-	}
+	m.setTerminalColors()
 	return cmd.Batch{m.updateScreen(ui.ThemeChangedMsg{}), m.watchPalette()}
+}
+
+// setTerminalColors makes the terminal's default colors those of the palette, or its own without one. A new Kitty window
+// of the desktop session starts with its own colors, so they are set again each time one is attached.
+func (m Model) setTerminalColors() {
+	if m.terminal != nil {
+		_, _ = io.WriteString(m.terminal, palette.SetTerminal(m.cfg.Palette))
+	}
 }
