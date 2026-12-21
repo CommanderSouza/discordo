@@ -161,7 +161,9 @@ func fillScreenshotState(t *testing.T, m *Model) discord.Channel {
 	}
 	m.loadGuildsTree(&gateway.ReadyEvent{Guilds: guilds})
 
-	base := time.Date(2026, 12, 19, 9, 41, 0, 0, time.Local)
+	// The messages are from today and yesterday, whenever the screenshot is drawn, so the day lines read Today and Yesterday.
+	now := time.Now()
+	base := time.Date(now.Year(), now.Month(), now.Day(), 9, 41, 0, 0, time.Local)
 	at := func(minutes int) discord.Timestamp {
 		return discord.NewTimestamp(base.Add(time.Duration(minutes) * time.Minute))
 	}
