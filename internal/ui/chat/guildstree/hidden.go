@@ -10,6 +10,12 @@ import (
 
 type toggleHiddenMsg struct{}
 
+// toggleMuteMsg and toggleDeafenMsg are sent by the mic and headset buttons in the footer.
+type (
+	toggleMuteMsg   struct{}
+	toggleDeafenMsg struct{}
+)
+
 func (m Model) ShowHidden() bool { return m.showHidden }
 
 func (m Model) inGuild() bool {

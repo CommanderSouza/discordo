@@ -493,12 +493,6 @@ func (m Model) voiceFooter() string {
 	}
 
 	name := ui.ChannelToString(*channel, m.cfg.Icons, m.state)
-	if me, _ := m.state.Cabinet.Me(); me != nil {
-		if state, _ := m.state.VoiceState(channel.GuildID, me.ID); state != nil {
-			name += m.voiceMarkers(*state)
-		}
-	}
-
 	switch {
 	case !status.Joined:
 		return "Joining " + name + "..."
@@ -506,6 +500,35 @@ func (m Model) voiceFooter() string {
 		return "In " + name
 	default:
 		return "In " + name + " (" + m.voiceSession.Latency().Round(time.Millisecond).String() + ")"
+	}
+}
+
+// voiceButtons returns the mic and headset buttons, in the accent color while on and gray while muted or deafened, or nil outside a voice channel joined.
+func (m Model) voiceButtons() []tview.Widget {
+	status := m.voiceSession.Status()
+	channel, err := m.state.Cabinet.Channel(status.ChannelID)
+	if err != nil || !status.Joined {
+		return nil
+	}
+
+	var muted, deafened bool
+	if me, _ := m.state.Cabinet.Me(); me != nil {
+		if state, _ := m.state.VoiceState(channel.GuildID, me.ID); state != nil {
+			muted, deafened = state.Mute || state.SelfMute, state.Deaf || state.SelfDeaf
+		}
+	}
+
+	icons, theme := m.cfg.Icons, m.cfg.Theme.GuildsTree
+	toggle := func(off bool, on, offIcon string, msg tview.Msg) tview.Widget {
+		icon, style := on, theme.VoiceOnStyle.Style
+		if off {
+			icon, style = offIcon, theme.VoiceOffStyle.Style
+		}
+		return button.New(text.New(icon).Style(style).Wrapping(text.WrappingNone)).Width(layout.Shrink).OnClick(msg)
+	}
+	return []tview.Widget{
+		toggle(muted, icons.VoiceMic, icons.VoiceMicOff, toggleMuteMsg{}),
+		toggle(deafened, icons.VoiceHeadphones, icons.VoiceHeadphonesOff, toggleDeafenMsg{}),
 	}
 }
 
@@ -594,6 +617,11 @@ func (m Model) toggleMute() tview.Cmd {
 
 		return m.voiceSession.Toggle(false)
 	})
+}
+
+// toggleDeafen stops or starts playing the voice channel joined, and muting along with it.
+func (m Model) toggleDeafen() tview.Cmd {
+	return voiceCmd("toggle deafen", func() error { return m.voiceSession.Toggle(true) })
 }
 
 // voiceCmd returns a command that does action, and shows why it failed to do what if it did.
@@ -923,6 +951,10 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case toggleHiddenMsg:
 		m.toggleHidden()
 		return m, nil
+	case toggleMuteMsg:
+		return m, m.toggleMute()
+	case toggleDeafenMsg:
+		return m, m.toggleDeafen()
 	case tview.KeyMsg:
 		keybinds := m.cfg.Keybinds.GuildsTree
 		switch {
@@ -963,7 +995,7 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 		case keybind.Matches(msg, m.cfg.Keybinds.ToggleMute.Keybind):
 			return m, m.toggleMute()
 		case keybind.Matches(msg, m.cfg.Keybinds.ToggleDeafen.Keybind):
-			return m, voiceCmd("toggle deafen", func() error { return m.voiceSession.Toggle(true) })
+			return m, m.toggleDeafen()
 		case keybind.Matches(msg, m.cfg.Keybinds.LeaveVoice.Keybind):
 			return m, voiceCmd("leave voice", m.voiceSession.Leave)
 		}
@@ -1027,6 +1059,7 @@ func (m Model) footerView() tview.Widget {
 		widgets = append(widgets, text.Rich(spans...).Wrapping(text.WrappingNone))
 	}
 	widgets = append(widgets, spacer.New())
+	widgets = append(widgets, m.voiceButtons()...)
 	if m.inGuild() {
 		// The toggle is short, as the panel shares its row: a filled dot while hidden channels are shown.
 		label := "○ hidden"

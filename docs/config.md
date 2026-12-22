@@ -600,6 +600,24 @@ Default: `" (muted)"`
 
 Default: `" (deafened)"`
 
+## icons.voice_mic
+
+The buttons in the footer that mute and deafen you in the voice channel joined, while on and while off.
+
+Default: `"󰍬"`
+
+## icons.voice_mic_off
+
+Default: `"󰍭"`
+
+## icons.voice_headphones
+
+Default: `"󰋋"`
+
+## icons.voice_headphones_off
+
+Default: `"󰟎"`
+
 # keybinds
 
 Global shortcuts. A keybind is a key such as "ctrl+k", or a list of keys.
@@ -1339,6 +1357,18 @@ Default: `{ foreground = "green" }`
 The style of how full a voice channel that has a user limit is.
 
 Default: `{ foreground = "dodgerblue" }`
+
+### theme.guilds_tree.voice_on_style
+
+The style of the mic and headset buttons in the footer while they are on.
+
+Default: `{ foreground = "blue" }`
+
+### theme.guilds_tree.voice_off_style
+
+The style of the mic and headset buttons in the footer while muted or deafened.
+
+Default: `{ foreground = "gray" }`
 
 ## theme.members_tree
 

@@ -110,6 +110,12 @@ type (
 		// Shown after the members of a voice channel who are muted or deafened.
 		VoiceMuted    string `toml:"voice_muted"`
 		VoiceDeafened string `toml:"voice_deafened"`
+
+		// The buttons in the footer that mute and deafen you in the voice channel joined, while on and while off.
+		VoiceMic           string `toml:"voice_mic"`
+		VoiceMicOff        string `toml:"voice_mic_off"`
+		VoiceHeadphones    string `toml:"voice_headphones"`
+		VoiceHeadphonesOff string `toml:"voice_headphones_off"`
 	}
 
 	PickerConfig struct {
@@ -270,6 +276,11 @@ func Default() Config {
 
 			VoiceMuted:    " (muted)",
 			VoiceDeafened: " (deafened)",
+
+			VoiceMic:           "\U000F036C",
+			VoiceMicOff:        "\U000F036D",
+			VoiceHeadphones:    "\U000F02CB",
+			VoiceHeadphonesOff: "\U000F07CE",
 		},
 
 		Keybinds: defaultKeybinds(),

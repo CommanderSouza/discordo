@@ -288,6 +288,10 @@ type GuildsTreeThemeConfig struct {
 	SpeakingStyle Style `toml:"speaking_style"`
 	// The style of how full a voice channel that has a user limit is.
 	VoiceLimitStyle Style `toml:"voice_limit_style"`
+	// The style of the mic and headset buttons in the footer while they are on.
+	VoiceOnStyle Style `toml:"voice_on_style"`
+	// The style of the mic and headset buttons in the footer while muted or deafened.
+	VoiceOffStyle Style `toml:"voice_off_style"`
 }
 
 type TreeThemeConfig struct {
@@ -351,6 +355,8 @@ func defaultTheme() ThemeConfig {
 			RailCursorStyle:   Style{plain.Background(color.Blue)},
 			SpeakingStyle:     Style{plain.Foreground(color.Green)},
 			VoiceLimitStyle:   Style{plain.Foreground(color.DodgerBlue)},
+			VoiceOnStyle:      Style{blue},
+			VoiceOffStyle:     Style{plain.Foreground(color.Gray)},
 		},
 		MembersTree: tree,
 		ScrollBar:   ScrollBarThemeConfig{TrackStyle: dim, ThumbStyle: Style{blue}},

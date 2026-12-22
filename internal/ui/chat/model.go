@@ -109,6 +109,10 @@ func NewModel(cfg *config.Config, token string) Model {
 			gateway.AuthTokenRefresh |
 			gateway.DebounceMessageReactions,
 	})
+	// Show others the status chosen in the config; "default" keeps the one Discord has.
+	if cfg.Status != discord.UnknownStatus && cfg.Status != "" {
+		id.Presence = &gateway.UpdatePresenceCommand{Status: cfg.Status}
+	}
 
 	session := session.NewWithGateway(clientgateway.New(id), handler.New())
 	session.Client = http.NewClient(token)
