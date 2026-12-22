@@ -51,6 +51,7 @@ func paletteTheme(p *palette.Palette) ThemeConfig {
 			RailActiveStyle:   Style{plain.Background(c(p.SurfaceContainerHighest))},
 			RailCursorStyle:   Style{plain.Background(c(p.PrimaryContainer))},
 			RailStyle:         Style{plain.Background(c(p.SurfaceContainerLow))},
+			RailDMIconStyle:   Style{primary},
 			SpeakingStyle:     Style{plain.Foreground(c(p.Tertiary))},
 			VoiceLimitStyle:   Style{muted},
 		},

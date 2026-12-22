@@ -1346,6 +1346,12 @@ The background of the rail itself.
 
 Default: `{}`
 
+### theme.guilds_tree.rail_dm_icon_style
+
+The foreground is the color of the Discord logo on the direct messages tile of the rail.
+
+Default: `{ foreground = "blue" }`
+
 ### theme.guilds_tree.speaking_style
 
 The style of whoever is speaking in the voice channel joined.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"image"
+	imagecolor "image/color"
 	"image/png"
 	"io"
 	"net/http"
@@ -76,7 +77,47 @@ var iconClient = &http.Client{
 	},
 }
 
-func (r rail) loadIcons() tview.Cmd {
+// dmIcon returns the Discord logo of the direct messages tile in tint.
+func dmIcon(tint color.Color) (image.Image, error) {
+	logo, err := png.Decode(bytes.NewReader(dmIconPNG))
+	if err != nil {
+		return nil, err
+	}
+
+	red, green, blue := tint.RGB()
+	if red < 0 {
+		return logo, nil
+	}
+
+	// The logo is a shape: only its alpha is kept, under the color of tint.
+	bounds := logo.Bounds()
+	icon := image.NewNRGBA(bounds)
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			_, _, _, alpha := logo.At(x, y).RGBA()
+			icon.SetNRGBA(x, y, imagecolor.NRGBA{uint8(red), uint8(green), uint8(blue), uint8(alpha >> 8)})
+		}
+	}
+	return icon, nil
+}
+
+// ReloadDMIcon draws the Discord logo of the direct messages tile again, in the color of the theme, after it changed.
+func (m Model) ReloadDMIcon() tview.Cmd {
+	if !slices.ContainsFunc(m.rail.entries, func(entry railEntry) bool { return entry.url == dmIconURL }) {
+		return nil
+	}
+
+	tint := m.cfg.Theme.GuildsTree.RailDMIconStyle.GetForeground()
+	return cmd.Task(func() tview.Msg {
+		icon, err := dmIcon(tint)
+		if err != nil {
+			return nil
+		}
+		return IconLoadedMsg{url: dmIconURL, icon: icon}
+	})
+}
+
+func (r rail) loadIcons(dmTint color.Color) tview.Cmd {
 	var tasks []tview.Cmd
 	for _, entry := range r.entries {
 		if entry.url == "" {
@@ -84,7 +125,7 @@ func (r rail) loadIcons() tview.Cmd {
 		}
 		tasks = append(tasks, cmd.Task(func() tview.Msg {
 			if entry.url == dmIconURL {
-				icon, err := png.Decode(bytes.NewReader(dmIconPNG))
+				icon, err := dmIcon(dmTint)
 				if err != nil {
 					return nil
 				}

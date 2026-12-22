@@ -234,7 +234,7 @@ func (m Model) update(msg tview.Msg) (Model, tview.Cmd) {
 		m.guildsTree.Restyle()
 		m.membersTree.Restyle()
 		m.messagesList.Restyle()
-		return m, nil
+		return m, m.guildsTree.ReloadDMIcon()
 	case guildstree.VoiceMsg:
 		return m, m.updatePane(paneGuildsTree, msg)
 	case guildstree.IconLoadedMsg:

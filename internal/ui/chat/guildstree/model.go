@@ -901,7 +901,7 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case *gateway.ReadyEvent:
 		deleteIcons := m.rail.deleteIcons()
 		m.rebuild(msg)
-		return m, cmd.Batch{deleteIcons, m.rail.loadIcons(), m.sendStatus()}
+		return m, cmd.Batch{deleteIcons, m.rail.loadIcons(m.cfg.Theme.GuildsTree.RailDMIconStyle.GetForeground()), m.sendStatus()}
 	case *gateway.MessageCreateEvent:
 		if msg.ID.IsValid() && !ui.IsMe(m.state, msg.Author.ID) && !m.state.UserIsBlocked(msg.Author.ID) {
 			if seen := m.state.ReadState.ReadState(msg.ChannelID); seen == nil || seen.LastMessageID < msg.ID {

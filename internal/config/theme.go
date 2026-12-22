@@ -284,6 +284,8 @@ type GuildsTreeThemeConfig struct {
 	RailCursorStyle Style `toml:"rail_cursor_style"`
 	// The background of the rail itself.
 	RailStyle Style `toml:"rail_style"`
+	// The foreground is the color of the Discord logo on the direct messages tile of the rail.
+	RailDMIconStyle Style `toml:"rail_dm_icon_style"`
 	// The style of whoever is speaking in the voice channel joined.
 	SpeakingStyle Style `toml:"speaking_style"`
 	// The style of how full a voice channel that has a user limit is.
@@ -353,6 +355,7 @@ func defaultTheme() ThemeConfig {
 			MentionBadgeStyle: Style{plain.Foreground(color.Black).Background(color.Red).Bold(true)},
 			RailActiveStyle:   Style{plain.Background(color.Gray)},
 			RailCursorStyle:   Style{plain.Background(color.Blue)},
+			RailDMIconStyle:   Style{blue},
 			SpeakingStyle:     Style{plain.Foreground(color.Green)},
 			VoiceLimitStyle:   Style{plain.Foreground(color.DodgerBlue)},
 			VoiceOnStyle:      Style{blue},
