@@ -1,5 +1,5 @@
 pkgname=discordo-noctalia
-pkgver=0.5.5
+pkgver=0.5.6
 pkgrel=1
 pkgdesc='Discord terminal client with Noctalia colors'
 arch=('x86_64')
