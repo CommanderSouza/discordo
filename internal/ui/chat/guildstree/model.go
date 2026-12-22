@@ -68,6 +68,10 @@ type Model struct {
 
 	// focused reports whether the tree takes keys.
 	focused bool
+
+	// status is the status chosen in the footer, if any, and statusMenuShown whether the statuses to choose from are shown.
+	status          discord.Status
+	statusMenuShown bool
 }
 
 func NewModel(cfg *config.Config, state *ningen.State) Model {
@@ -897,7 +901,7 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case *gateway.ReadyEvent:
 		deleteIcons := m.rail.deleteIcons()
 		m.rebuild(msg)
-		return m, cmd.Batch{deleteIcons, m.rail.loadIcons()}
+		return m, cmd.Batch{deleteIcons, m.rail.loadIcons(), m.sendStatus()}
 	case *gateway.MessageCreateEvent:
 		if msg.ID.IsValid() && !ui.IsMe(m.state, msg.Author.ID) && !m.state.UserIsBlocked(msg.Author.ID) {
 			if seen := m.state.ReadState.ReadState(msg.ChannelID); seen == nil || seen.LastMessageID < msg.ID {
@@ -951,6 +955,12 @@ func (m Model) Update(msg tview.Msg) (Model, tview.Cmd) {
 	case toggleHiddenMsg:
 		m.toggleHidden()
 		return m, nil
+	case toggleStatusMenuMsg:
+		m.statusMenuShown = !m.statusMenuShown
+		return m, nil
+	case setStatusMsg:
+		m.statusMenuShown = false
+		return m, m.setStatus(msg.status)
 	case toggleMuteMsg:
 		return m, m.toggleMute()
 	case toggleDeafenMsg:
@@ -1043,20 +1053,19 @@ func (m Model) categorySpacing(node *tree.Node) int {
 func (m Model) footerView() tview.Widget {
 	theme := m.cfg.Theme
 	muted := theme.Footer.NormalStyle.Style
-	var spans []text.Span
-	if voice := m.voiceFooter(); voice != "" {
-		spans = append(spans, text.Span{Text: voice, Style: theme.GuildsTree.SpeakingStyle.Style})
-	} else if me, err := m.state.Cabinet.Me(); err == nil {
-		status := m.ownStatus(me.ID)
-		spans = append(spans,
-			text.Span{Text: presenceDot + " ", Style: theme.GuildsTree.StatusStyle(status)},
-			text.Span{Text: me.DisplayOrUsername(), Style: theme.Title.NormalStyle.Style},
-		)
-	}
-
 	var widgets []tview.Widget
-	if len(spans) > 0 {
-		widgets = append(widgets, text.Rich(spans...).Wrapping(text.WrappingNone))
+	if voice := m.voiceFooter(); voice != "" {
+		widgets = append(widgets, text.Rich(text.Span{Text: voice, Style: theme.GuildsTree.SpeakingStyle.Style}).Wrapping(text.WrappingNone))
+	} else if me, err := m.state.Cabinet.Me(); err == nil {
+		// Clicking the dot shows the statuses to choose from in place of your name, and hides them again.
+		status := m.ownStatus(me.ID)
+		dot := button.New(text.New(presenceDot).Style(theme.GuildsTree.StatusStyle(status))).Width(layout.Shrink).OnClick(toggleStatusMenuMsg{})
+		widgets = append(widgets, dot)
+		if m.statusMenuShown {
+			widgets = append(widgets, m.statusMenu(status)...)
+		} else {
+			widgets = append(widgets, text.New(me.DisplayOrUsername()).Style(theme.Title.NormalStyle.Style).Wrapping(text.WrappingNone))
+		}
 	}
 	widgets = append(widgets, spacer.New())
 	widgets = append(widgets, m.voiceButtons()...)
@@ -1079,6 +1088,9 @@ func (m Model) footerView() tview.Widget {
 
 // ownStatus returns the status you show to others.
 func (m Model) ownStatus(id discord.UserID) discord.Status {
+	if m.status != "" {
+		return m.status
+	}
 	if presence, err := m.state.Cabinet.Presence(discord.NullGuildID, id); err == nil && presence.Status != "" {
 		return presence.Status
 	}
