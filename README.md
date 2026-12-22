@@ -247,4 +247,5 @@ Thanks to these open source projects:
 - [Noctalia](https://github.com/noctalia-dev/noctalia-shell) (MIT): desktop palette, its Luciole palette template and Kitty theme.
 - [WhatsTUI for Noctalia](https://git.disroot.org/souzaricardo/whatstui) and
   [Rossignol](https://git.disroot.org/souzaricardo/rossignol): the look of the redesign and how the palette is followed.
+- [Papirus icon theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) (GPL-3.0): the Discord logo on the rail.
 - [dtach](https://github.com/crigler/dtach) (GPL-2.0-or-later): keeps the Discord session alive between Kitty windows.
