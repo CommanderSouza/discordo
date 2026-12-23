@@ -43,12 +43,12 @@ Kitty launcher that keeps Discordo in the tray.
 
 ### Arch Linux and CachyOS (Noctalia fork)
 
-On x86_64, add the [Disroot package repository](docs/arch-packages.md) once.
+On x86_64, add the [pacman repository](https://github.com/CommanderSouza/arch-packages#set-up) once.
 If `dtach` is missing, install it with `paru -S dtach` (AUR), or build it from
 the AUR with `makepkg`. Then install Discordo:
 
 ```sh
-sudo pacman -Syu souzaricardo.apps.git.disroot.org/discordo-noctalia
+sudo pacman -Syu souzaricardo/discordo-noctalia
 ```
 
 Future versions are included in normal `sudo pacman -Syu` upgrades.
